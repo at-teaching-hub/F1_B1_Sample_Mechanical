@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>科藝創建師｜機械原理與四足步行機械人互動學習平台</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* 工程藍圖微網格背景 */
+    .blueprint-hero {
+      background-color: #0f172a;
+      background-image:
+        linear-gradient(to right, rgba(56, 189, 248, 0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.08) 1px, transparent 1px),
+        radial-gradient(circle at 82% 20%, rgba(232, 93, 4, 0.22), transparent 45%),
+        radial-gradient(circle at 18% 85%, rgba(37, 99, 235, 0.25), transparent 50%);
+      background-size: 28px 28px, 28px 28px, 100% 100%, 100% 100%;
+    }
+    /* 卡片懸停動態與齒輪微旋 */
+    .resource-card {
+      transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+    }
+    .resource-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 18px 34px -10px rgba(15, 23, 42, 0.14);
+    }
+    .resource-card:hover .spin-slow {
+      animation: spinSlow 9s linear infinite;
+      transform-origin: center;
+      transform-box: fill-box;
+    }
+    .resource-card:hover .spin-reverse {
+      animation: spinRev 9s linear infinite;
+      transform-origin: center;
+      transform-box: fill-box;
+    }
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @keyframes spinRev {
+      from { transform: rotate(360deg); }
+      to { transform: rotate(0deg); }
+    }
+    /* 自訂捲軸 */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #e2e8f0; }
+    ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 999px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-orange-500 selection:text-white">
+
+  <!-- ==================== 頂部英雄區 (Hero Header) ==================== -->
+  <header class="blueprint-hero text-white border-b border-slate-800 shadow-lg">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-11">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+        <div class="max-w-3xl">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-800/90 border border-slate-700 text-xs font-semibold text-sky-300 mb-3">
+            <span class="w-2 h-2 rounded-full bg-[#e85d04] animate-pulse"></span>
+            <span>STEM / 設計與科技 · 互動教學資源入口</span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-white leading-tight">
+            科藝創建師｜機械原理與四足步行機械人互動學習平台
+          </h1>
+          <p class="mt-3 text-sm sm:text-base text-slate-300 leading-relaxed">
+            整合 <span class="text-white font-semibold">3D 齒輪箱拆解</span>、<span class="text-white font-semibold">機械運動</span>、<span class="text-white font-semibold">齒輪傳動</span>、<span class="text-white font-semibold">連桿機構</span> 與 <span class="text-white font-semibold">四足步行機械人組裝設計</span>，提供一站式課堂投影與自主探索入口。
+          </p>
+        </div>
+
+        <!-- 右側快捷工具列：檔案路徑設定 & 學習路徑概覽 -->
+        <div class="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end gap-3 shrink-0">
+          <button id="btnOpenPathConfig" class="px-4 py-2.5 rounded-xl bg-slate-800/95 hover:bg-slate-700 text-slate-100 border border-slate-600/90 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-sm transition cursor-pointer">
+            <span>🔗 檔案路徑設定</span>
+            <span class="px-1.5 py-0.5 text-[10px] rounded bg-orange-500/20 text-orange-300 border border-orange-500/30 mono">8 檔案</span>
+          </button>
+          <div class="flex items-center gap-2 text-xs text-slate-400 bg-slate-900/70 px-3.5 py-2 rounded-xl border border-slate-800">
+            <span>推薦學習順序：</span>
+            <span class="mono font-bold text-amber-400">01 → 05</span>
+            <span>原理</span>
+            <span>➔</span>
+            <span class="mono font-bold text-orange-400">06 → 08</span>
+            <span>專題</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 學習路徑篩選標籤 & 快速搜尋框 -->
+      <div class="mt-7 pt-5 border-t border-slate-800/90 flex flex-col md:flex-row md:items-center justify-between gap-3.5">
+        <!-- 篩選標籤 -->
+        <div id="filterTabs" class="flex flex-wrap items-center gap-2">
+          <button data-cat="all" class="filter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#e85d04] text-white shadow-sm transition cursor-pointer">
+            全部資源 (8)
+          </button>
+          <button data-cat="basic" class="filter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800/90 text-slate-300 hover:bg-slate-700 hover:text-white border border-slate-700 transition cursor-pointer">
+            基礎原理 (01–03)
+          </button>
+          <button data-cat="linkage" class="filter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800/90 text-slate-300 hover:bg-slate-700 hover:text-white border border-slate-700 transition cursor-pointer">
+            連桿機構 (04–05)
+          </button>
+          <button data-cat="project" class="filter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800/90 text-slate-300 hover:bg-slate-700 hover:text-white border border-slate-700 transition cursor-pointer">
+            專題製作與組裝 (06–08)
+          </button>
+        </div>
+
+        <!-- 搜尋框 -->
+        <div class="relative w-full md:w-72">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/>
+          </svg>
+          <input id="searchInput" type="text" placeholder="搜尋單元、關鍵字或檔名..." class="w-full pl-9 pr-8 py-2 rounded-xl bg-slate-900/90 border border-slate-700 text-xs sm:text-sm text-white placeholder-slate-400 focus:outline-none focus:border-orange-500 transition" />
+          <button id="btnClearSearch" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs font-bold px-1 cursor-pointer" title="清除搜尋">✕</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== 八大資源導覽卡片網格 ==================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-7">
+    <!-- 篩選狀態列 -->
+    <div class="flex items-center justify-between mb-4">
+      <div class="text-xs sm:text-sm font-semibold text-slate-600">
+        顯示 <span id="visibleCount" class="font-extrabold text-slate-900">8</span> 項互動教學模組與工程圖解
+      </div>
+      <div id="customPathBadge" class="hidden text-xs font-semibold text-emerald-700 bg-emerald-100 border border-emerald-300 px-2.5 py-1 rounded-lg">
+        ✓ 已套用自訂檔案路徑
+      </div>
+    </div>
+
+    <!-- 卡片網格 -->
+    <div id="cardsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+      <!-- 由 JavaScript 動態渲染 8 張高質感教學卡片 -->
+    </div>
+
+    <!-- 無搜尋結果提示 -->
+    <div id="emptyState" class="hidden bg-white rounded-2xl border border-slate-200 p-10 text-center shadow-sm">
+      <div class="text-3xl mb-2">🔍</div>
+      <h3 class="text-base font-bold text-slate-800">找不到符合條件的教學模組</h3>
+      <p class="text-xs sm:text-sm text-slate-500 mt-1 mb-4">請嘗試更換搜尋關鍵字，或切回「全部資源」檢視所有單元。</p>
+      <button onclick="resetFilters()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-700 transition cursor-pointer">
+        顯示全部 8 項資源
+      </button>
+    </div>
+  </main>
+
+  <!-- ==================== 頁尾資訊 ==================== -->
+  <footer class="border-t border-slate-200 bg-white py-4 px-4 sm:px-6 lg:px-8 text-xs text-slate-500">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+      <div>科藝創建師互動學習平台 · 支援桌面投影與平板觸控操作</div>
+      <div class="mono text-[11px] text-slate-400">7 INTERACTIVE SIMULATORS + 1 ASSEMBLY DIAGRAM</div>
+    </div>
+  </footer>
+
+  <!-- ==================== 燈箱一：《接螺絲次序.jpg》高清互動預覽視窗 ==================== -->
+  <div id="screwLightbox" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+    <div class="bg-white rounded-2xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+      <!-- 燈箱頂部列 -->
+      <div class="px-5 py-3.5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <span class="px-2 py-0.5 rounded bg-[#e85d04] text-white text-xs font-bold mono">圖解 08</span>
+          <h2 class="text-base sm:text-lg font-bold">螺栓組件分解圖（接螺絲次序 · P.29 防鬆裝配要訣）</h2>
+        </div>
+        <div class="flex items-center gap-2">
+          <a id="lightboxDirectLink" href="接螺絲次序.jpg" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-600 text-xs font-bold transition">
+            ↗ 開啟原圖檔案
+          </a>
+          <button id="btnCloseLightbox" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-rose-600 text-white font-bold flex items-center justify-center transition cursor-pointer" title="關閉預覽">
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <!-- 燈箱內容區 -->
+      <div class="p-4 sm:p-6 overflow-y-auto flex-1 bg-slate-50">
+        <!-- 1. 高清矢量還原螺栓組件分解圖（同時若本機存在接螺絲次序.jpg亦可切換查看） -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm mb-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">裝配順序（由左至右依序穿入）：</span>
+            <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-lg text-xs">
+              <button id="btnModeVector" onclick="switchDiagramView('vector')" class="px-2.5 py-1 rounded-md bg-slate-900 text-white font-bold transition cursor-pointer">高清矢量互動圖解</button>
+              <button id="btnModePhoto" onclick="switchDiagramView('photo')" class="px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 font-semibold transition cursor-pointer">原始圖檔 (接螺絲次序.jpg)</button>
+            </div>
+          </div>
+
+          <!-- 矢量高清圖解 SVG (完整還原 M3×16mm 螺栓、墊圈 A/B/C、組件 A 腳部、組件 B 連桿、螺帽 A & B 防鬆) -->
+          <div id="vectorDiagramWrap" class="w-full overflow-x-auto">
+            <svg viewBox="0 0 960 400" class="w-full h-auto min-w-[680px] select-none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="boltMetal" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#f8fafc"/>
+                  <stop offset="45%" stop-color="#94a3b8"/>
+                  <stop offset="100%" stop-color="#475569"/>
+                </linearGradient>
+                <linearGradient id="washerMetal" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#f1f5f9"/>
+                  <stop offset="50%" stop-color="#cbd5e1"/>
+                  <stop offset="100%" stop-color="#64748b"/>
+                </linearGradient>
+                <linearGradient id="greenPart" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#22c55e"/>
+                  <stop offset="100%" stop-color="#15803d"/>
+                </linearGradient>
+                <linearGradient id="redPart" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#ef4444"/>
+                  <stop offset="100%" stop-color="#b91c1c"/>
+                </linearGradient>
+                <pattern id="hatchGreen" width="8" height="8" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
+                  <line x1="0" y1="0" x2="0" y2="8" stroke="#052e16" stroke-width="2" />
+                </pattern>
+                <pattern id="hatchRed" width="8" height="8" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
+                  <line x1="0" y1="0" x2="0" y2="8" stroke="#450a0a" stroke-width="2" />
+                </pattern>
+              </defs>
+
+              <!-- 標題 -->
+              <text x="480" y="34" text-anchor="middle" font-size="22" font-weight="900" fill="#0f172a">螺栓組件分解圖</text>
+
+              <!-- 中心軸線 -->
+              <line x1="40" y1="205" x2="925" y2="205" stroke="#334155" stroke-width="1.6" stroke-dasharray="12 5 3 5" />
+
+              <!-- 1. M3 x 16mm 十字頭螺栓 -->
+              <g transform="translate(55, 174)">
+                <!-- 螺栓頭 -->
+                <path d="M22,0 C8,0 0,14 0,31 C0,48 8,62 22,62 L32,62 L32,0 Z" fill="url(#boltMetal)" stroke="#1e293b" stroke-width="2"/>
+                <ellipse cx="32" cy="31" rx="8" ry="31" fill="#cbd5e1" stroke="#1e293b" stroke-width="2"/>
+                <!-- 十字槽 -->
+                <path d="M11,16 L16,16 L16,27 L23,27 L23,35 L16,35 L16,46 L11,46 L11,35 L4,35 L4,27 L11,27 Z" fill="#334155"/>
+                <!-- 螺桿與螺紋 -->
+                <rect x="38" y="19" width="142" height="24" rx="2" fill="url(#boltMetal)" stroke="#1e293b" stroke-width="2"/>
+                <g stroke="#334155" stroke-width="1.8">
+                  <line x1="48" y1="19" x2="44" y2="43"/><line x1="58" y1="19" x2="54" y2="43"/>
+                  <line x1="68" y1="19" x2="64" y2="43"/><line x1="78" y1="19" x2="74" y2="43"/>
+                  <line x1="88" y1="19" x2="84" y2="43"/><line x1="98" y1="19" x2="94" y2="43"/>
+                  <line x1="108" y1="19" x2="104" y2="43"/><line x1="118" y1="19" x2="114" y2="43"/>
+                  <line x1="128" y1="19" x2="124" y2="43"/><line x1="138" y1="19" x2="134" y2="43"/>
+                  <line x1="148" y1="19" x2="144" y2="43"/><line x1="158" y1="19" x2="154" y2="43"/>
+                  <line x1="168" y1="19" x2="164" y2="43"/>
+                </g>
+              </g>
+
+              <!-- 2. 墊圈 A -->
+              <g transform="translate(292, 205)">
+                <ellipse cx="0" cy="0" rx="18" ry="34" fill="url(#washerMetal)" stroke="#1e293b" stroke-width="2"/>
+                <ellipse cx="4" cy="0" rx="18" ry="34" fill="url(#washerMetal)" stroke="#1e293b" stroke-width="2"/>
+                <ellipse cx="4" cy="0" rx="8" ry="16" fill="#f8fafc" stroke="#1e293b" stroke-width="2"/>
+              </g>
+
+              <!-- 3. 組件 A (腳部 - 綠色剖面) -->
+              <g transform="translate(345, 95)">
+                <polygon points="0,0 44,18 44,218 0,200" fill="url(#greenPart)" stroke="#052e16" stroke-width="2"/>
+                <polygon points="44,18 68,18 68,218 44,218" fill="#16a34a" stroke="#052e16" stroke-width="2"/>
+                <polygon points="44,18 68,18 68,218 44,218" fill="url(#hatchGreen)" opacity="0.55"/>
+                <polygon points="0,0 24,0 68,18 44,18" fill="#4ade80" stroke="#052e16" stroke-width="2"/>
+                <!-- 通孔剖面 -->
+                <path d="M44,92 C31,92 31,128 44,128 L68,128 L68,92 Z" fill="#14532d" stroke="#052e16" stroke-width="2"/>
+              </g>
+
+              <!-- 4. 墊圈 B -->
+              <g transform="translate(465, 205)">
+                <ellipse cx="0" cy="0" rx="18" ry="34" fill="url(#washerMetal)" stroke="#1e293b" stroke-width="2"/>
+                <ellipse cx="4" cy="0" rx="18" ry="34" fill="url(#washerMetal)" stroke="#1e293b" stroke-width="2"/>
+                <ellipse cx="4" cy="0" rx="8" ry="16" fill="#f8fafc" stroke="#1e293b" stroke-width="2"/>
+              </g>
+
+              <!-- 5. 組件 B (連桿 - 紅色剖面) -->
+              <g transform="translate(520, 88)">
+                <polygon points="0,0 44,18 44,218 0,200" fill="url(#redPart)" stroke="#450a0a" stroke-width="2"/>
+                <polygon points="44,18 68,18 68,218 44,218" fill="#dc2626" stroke="#450a0a" stroke-width="2"/>
+                <polygon points="44,18 68,18 68,218 44,218" fill="url(#hatchRed)" opacity="0.55"/>
+                <polygon points="0,0 24,0 68,18 44,18" fill="#f87171" stroke="#450a0a" stroke-width="2"/>
+                <!-- 通孔剖面 -->
+                <path d="M44,99 C31,99 31,135 44,135 L68,135 L68,99 Z" fill="#7f1d1d" stroke="#450a0a" stroke-width="2"/>
+              </g>
+
+              <!-- 6. 墊圈 C -->
+              <g transform="translate(642, 205)">
+                <ellipse cx="0" cy="0" rx="18" ry="34" fill="url(#washerMetal)" stroke="#1e293b" stroke-width="2"/>
+                <ellipse cx="4" cy="0" rx="18" ry="34" fill="url(#washerMetal)" stroke="#1e293b" stroke-width="2"/>
+                <ellipse cx="4" cy="0" rx="8" ry="16" fill="#f8fafc" stroke="#1e293b" stroke-width="2"/>
+              </g>
+
+              <!-- 7. 螺帽 A -->
+              <g transform="translate(715, 205)">
+                <polygon points="-14,-30 12,-30 24,-14 24,14 12,30 -14,30 -24,14 -24,-14" fill="url(#boltMetal)" stroke="#1e293b" stroke-width="2.2"/>
+                <ellipse cx="2" cy="0" rx="10" ry="16" fill="#334155" stroke="#1e293b" stroke-width="2"/>
+              </g>
+
+              <!-- 8. 螺帽 B (防鬆 - 虛線示意鎖緊位置) -->
+              <g transform="translate(815, 205)" opacity="0.72">
+                <polygon points="-14,-30 12,-30 24,-14 24,14 12,30 -14,30 -24,14 -24,-14" fill="#e2e8f0" stroke="#475569" stroke-width="2" stroke-dasharray="5 3"/>
+                <ellipse cx="2" cy="0" rx="10" ry="16" fill="#cbd5e1" stroke="#475569" stroke-width="1.8" stroke-dasharray="4 3"/>
+              </g>
+
+              <!-- 引線與文字標註 -->
+              <g font-size="14" font-weight="700" fill="#0f172a">
+                <!-- M3 x 16mm 螺栓 -->
+                <text x="115" y="106" text-anchor="middle">M3 x 16mm 螺栓</text>
+                <text x="115" y="125" text-anchor="middle">(十字頭)</text>
+                <line x1="125" y1="133" x2="152" y2="185" stroke="#0f172a" stroke-width="1.8"/>
+                <polygon points="152,185 144,179 151,175" fill="#0f172a"/>
+
+                <!-- 墊圈 A -->
+                <text x="245" y="294" text-anchor="middle">墊圈 A</text>
+                <line x1="255" y1="276" x2="282" y2="236" stroke="#0f172a" stroke-width="1.8"/>
+                <polygon points="282,236 274,241 280,245" fill="#0f172a"/>
+
+                <!-- 組件 A (腳部) -->
+                <text x="315" y="346" text-anchor="middle">組件 A</text>
+                <text x="315" y="365" text-anchor="middle">(腳部)</text>
+                <line x1="330" y1="328" x2="365" y2="286" stroke="#0f172a" stroke-width="1.8"/>
+                <polygon points="365,286 357,290 362,295" fill="#0f172a"/>
+
+                <!-- 墊圈 B -->
+                <text x="445" y="346" text-anchor="middle">墊圈 B</text>
+                <line x1="448" y1="326" x2="466" y2="245" stroke="#0f172a" stroke-width="1.8"/>
+                <polygon points="466,245 460,253 468,254" fill="#0f172a"/>
+
+                <!-- 組件 B (連桿) -->
+                <text x="642" y="74" text-anchor="middle">組件 B</text>
+                <text x="642" y="93" text-anchor="middle">(連桿)</text>
+                <line x1="610" y1="86" x2="578" y2="112" stroke="#0f172a" stroke-width="1.8"/>
+                <polygon points="578,112 587,110 583,104" fill="#0f172a"/>
+
+                <!-- 墊圈 C -->
+                <text x="692" y="312" text-anchor="middle">墊圈 C</text>
+                <line x1="682" y1="294" x2="656" y2="240" stroke="#0f172a" stroke-width="1.8"/>
+                <polygon points="656,240 656,249 663,246" fill="#0f172a"/>
+
+                <!-- 螺帽 A -->
+                <text x="772" y="108" text-anchor="middle">螺帽 A</text>
+                <line x1="762" y1="116" x2="734" y2="170" stroke="#0f172a" stroke-width="1.8"/>
+                <polygon points="734,170 741,164 734,160" fill="#0f172a"/>
+
+                <!-- 螺帽 B (防鬆) -->
+                <text x="845" y="312" text-anchor="middle">螺帽 B</text>
+                <text x="845" y="331" text-anchor="middle">(防鬆)</text>
+                <line x1="840" y1="292" x2="824" y2="242" stroke="#0f172a" stroke-width="1.8"/>
+                <polygon points="824,242 823,251 830,249" fill="#0f172a"/>
+              </g>
+            </svg>
+          </div>
+
+          <!-- 原始圖檔檢視區 (預設隱藏，點擊上方切換按鈕顯示) -->
+          <div id="photoDiagramWrap" class="hidden text-center">
+            <img id="rawScrewImg" src="接螺絲次序.jpg" alt="螺栓組件分解圖（接螺絲次序）" class="max-h-[420px] mx-auto rounded-xl border border-slate-200 shadow-sm"
+                 onerror="this.style.display='none'; document.getElementById('imgFallbackNote').classList.remove('hidden');" />
+            <div id="imgFallbackNote" class="hidden p-6 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs sm:text-sm">
+              ⚠️ 目前預覽環境未直接掛載外部 JPG 檔案，請切回「高清矢量互動圖解」或將 <code class="mono font-bold">接螺絲次序.jpg</code> 放置於與首頁相同的資料夾中。
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. 教學裝配步驟卡片列 -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs sm:text-sm">
+          <div class="bg-white p-3.5 rounded-xl border border-slate-200 border-l-4 border-l-emerald-600">
+            <div class="font-bold text-slate-900 mb-1">① 穿入順序（減摩緩衝）</div>
+            <p class="text-slate-600 leading-relaxed">
+              <span class="font-semibold text-slate-800">M3×16mm 螺栓</span> ➔ 墊圈 A ➔ <span class="font-semibold text-emerald-700">組件 A (腳部)</span> ➔ 墊圈 B ➔ <span class="font-semibold text-rose-700">組件 B (連桿)</span> ➔ 墊圈 C。每層活動面均由墊圈隔開減少摩擦。
+            </p>
+          </div>
+          <div class="bg-white p-3.5 rounded-xl border border-slate-200 border-l-4 border-l-blue-600">
+            <div class="font-bold text-slate-900 mb-1">② 螺帽 A 調整鬆緊度</div>
+            <p class="text-slate-600 leading-relaxed">
+              先旋入 <span class="font-semibold text-blue-700">螺帽 A</span> 至貼近墊圈 C，保留約 <span class="mono font-bold">0.2mm</span> 微小間隙，確保腳部與連桿能順暢擺動而不卡死。
+            </p>
+          </div>
+          <div class="bg-white p-3.5 rounded-xl border border-slate-200 border-l-4 border-l-[#e85d04]">
+            <div class="font-bold text-slate-900 mb-1">③ 螺帽 B 雙螺帽互鎖防鬆</div>
+            <p class="text-slate-600 leading-relaxed">
+              用尖嘴鉗固定 <span class="font-semibold text-slate-800">螺帽 A</span> 不動，再用扳手將外側 <span class="font-semibold text-[#e85d04]">螺帽 B</span> 緊緊鎖向螺帽 A，產生軸向互鎖摩擦力，防止步行震動鬆脫！
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 燈箱二：檔案路徑自訂設定工具 ==================== -->
+  <div id="pathConfigModal" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+    <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold flex items-center gap-2">
+            <span>🔗 附件檔案路徑設定</span>
+          </h2>
+          <p class="text-xs text-slate-400 mt-0.5">若您將網頁或圖片存放在子資料夾或更改檔名，可在此自訂並自動儲存於瀏覽器。</p>
+        </div>
+        <button id="btnClosePathConfig" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-rose-600 text-white font-bold flex items-center justify-center transition cursor-pointer">
+          ✕
+        </button>
+      </div>
+
+      <div id="pathInputsList" class="p-5 overflow-y-auto flex-1 space-y-3 bg-slate-50">
+        <!-- 由 JS 動態產生 8 個檔案路徑輸入框 -->
+      </div>
+
+      <div class="px-5 py-3.5 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <button id="btnResetPaths" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer">
+          ↺ 恢復預設檔名
+        </button>
+        <div class="flex items-center gap-2">
+          <button id="btnCancelPaths" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer">
+            取消
+          </button>
+          <button id="btnSavePaths" class="px-4 py-2 rounded-xl bg-[#e85d04] hover:bg-orange-600 text-white text-xs font-bold shadow-sm transition cursor-pointer">
+            ✓ 儲存並套用連結
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 訊息通知框 -->
+  <div id="toastBanner" class="fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-semibold shadow-xl border border-slate-700"></div>
+
+  <script>
+    // =========================================================================
+    // 1. 八大教學資源資料庫（對應附件 7 個網頁 + 1 張機械結構圖解）
+    // =========================================================================
+    const STORAGE_KEY = 'stem_maker_portal_paths_v1';
+
+    const RESOURCES = [
+      {
+        id: 'motion',
+        num: '01',
+        type: 'web',
+        categories: ['basic'],
+        title: '機械運動的四種方式',
+        subtitle: 'Four Types of Mechanical Motion',
+        defaultFile: 'Motion.html',
+        badgeText: '基礎原理',
+        badgeColor: 'bg-blue-100 text-blue-700 border-blue-200',
+        accentBorder: 'hover:border-blue-400',
+        btnColor: 'bg-blue-600 hover:bg-blue-700',
+        tags: ['直線運動', '旋轉運動', '搖擺運動', '往復運動', '英文語音發音'],
+        desc: '透過裁紙機、電風扇、盪鞦韆與線鋸機具象動畫，觀察四種基本機械運動軌跡並支援英文發音。',
+        svgIcon: `
+          <svg viewBox="0 0 120 72" class="w-full h-full">
+            <rect x="10" y="14" width="44" height="6" rx="3" fill="#94a3b8"/>
+            <rect x="22" y="8" width="16" height="18" rx="4" fill="#2563eb"/>
+            <path d="M44 17 L56 17 M52 13 L56 17 L52 21" stroke="#e85d04" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+            <g class="spin-slow">
+              <circle cx="88" cy="36" r="20" fill="none" stroke="#cbd5e1" stroke-width="2" stroke-dasharray="4 3"/>
+              <ellipse cx="88" cy="24" rx="4" ry="9" fill="#10b981"/>
+              <ellipse cx="88" cy="48" rx="4" ry="9" fill="#34d399"/>
+              <ellipse cx="76" cy="36" rx="9" ry="4" fill="#34d399"/>
+              <ellipse cx="100" cy="36" rx="9" ry="4" fill="#34d399"/>
+              <circle cx="88" cy="36" r="4" fill="#065f46"/>
+            </g>
+            <line x1="32" y1="34" x2="20" y2="56" stroke="#64748b" stroke-width="2"/>
+            <circle cx="32" cy="34" r="3" fill="#0f172a"/>
+            <circle cx="20" cy="56" r="6" fill="#f59e0b"/>
+            <path d="M12 60 Q20 65 28 60" stroke="#e85d04" stroke-width="2" fill="none"/>
+          </svg>
+        `
+      },
+      {
+        id: 'gear',
+        num: '02',
+        type: 'web',
+        categories: ['basic'],
+        title: '齒輪速度比與扭力互動模擬器',
+        subtitle: 'Gear Ratio, RPM & Torque Simulator',
+        defaultFile: 'Gear.html',
+        badgeText: '齒輪傳動',
+        badgeColor: 'bg-emerald-100 text-emerald-700 border-emerald-200',
+        accentBorder: 'hover:border-emerald-400',
+        btnColor: 'bg-emerald-600 hover:bg-emerald-700',
+        tags: ['單排齒輪列', '複式齒輪組', '正視與側視圖', 'RPM 與扭力計算'],
+        desc: '支援單排 2–5 齒輪與雙級複式齒輪組（含正視與側視圖），即時計算轉速、轉向與扭力放大倍率。',
+        svgIcon: `
+          <svg viewBox="0 0 120 72" class="w-full h-full">
+            <g class="spin-slow">
+              <circle cx="42" cy="36" r="14" fill="#ef4444" stroke="#0f172a" stroke-width="2"/>
+              <circle cx="42" cy="36" r="17" fill="none" stroke="#ef4444" stroke-width="3" stroke-dasharray="4 3.5"/>
+              <circle cx="42" cy="36" r="4" fill="#ffffff"/>
+            </g>
+            <g class="spin-reverse">
+              <circle cx="78" cy="36" r="20" fill="#10b981" stroke="#0f172a" stroke-width="2"/>
+              <circle cx="78" cy="36" r="23" fill="none" stroke="#10b981" stroke-width="3" stroke-dasharray="4.5 3.5"/>
+              <circle cx="78" cy="36" r="5" fill="#ffffff"/>
+            </g>
+            <path d="M22 14 L98 14" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="3 3"/>
+          </svg>
+        `
+      },
+      {
+        id: 'tamiya',
+        num: '03',
+        type: 'web',
+        categories: ['basic'],
+        title: 'Tamiya 70093 三速曲軸齒輪箱 3D 拆解',
+        subtitle: '3-Speed Crank-Axle Gearbox 3D Cutaway',
+        defaultFile: 'four_tamiya_70093_gearbox.html',
+        badgeText: '動力核心',
+        badgeColor: 'bg-orange-100 text-orange-800 border-orange-200',
+        accentBorder: 'hover:border-[#e85d04]',
+        btnColor: 'bg-[#e85d04] hover:bg-orange-600',
+        tags: ['203.7:1 / 58.2:1 / 16.6:1', '皇冠齒輪嚙合', '4 階段爆炸圖', '即時遙測'],
+        desc: '高精準 3D 剖面與由外到內 4 階段爆炸拆解模擬器，切換三段減速比並觀察皇冠齒與雙軸傳動。',
+        svgIcon: `
+          <svg viewBox="0 0 120 72" class="w-full h-full">
+            <rect x="14" y="22" width="26" height="28" rx="4" fill="#cbd5e1" stroke="#334155" stroke-width="1.5"/>
+            <rect x="10" y="25" width="5" height="22" rx="2" fill="#1d5fa7"/>
+            <rect x="44" y="14" width="44" height="44" rx="7" fill="#64748b" fill-opacity="0.25" stroke="#475569" stroke-width="1.8"/>
+            <g class="spin-slow">
+              <circle cx="62" cy="42" r="11" fill="#eab308" stroke="#854d0e" stroke-width="1.5"/>
+            </g>
+            <g class="spin-reverse">
+              <circle cx="74" cy="26" r="9" fill="#f59e0b" stroke="#854d0e" stroke-width="1.5"/>
+            </g>
+            <line x1="36" y1="26" x2="106" y2="26" stroke="#334155" stroke-width="3"/>
+            <rect x="100" y="16" width="5" height="16" rx="2" fill="#e85d04"/>
+          </svg>
+        `
+      },
+      {
+        id: 'linkages',
+        num: '04',
+        type: 'web',
+        categories: ['linkage'],
+        title: '連桿的種類互動模擬器',
+        subtitle: 'Types of Mechanical Linkages',
+        defaultFile: 'linkages.html',
+        badgeText: '連桿基礎',
+        badgeColor: 'bg-amber-100 text-amber-800 border-amber-200',
+        accentBorder: 'hover:border-amber-400',
+        btnColor: 'bg-amber-600 hover:bg-amber-700',
+        tags: ['均性連桿', '反向連桿', '平行連桿', '曲柄滑塊', '支點調校'],
+        desc: '動態比較均性、反向、平行與旋轉運動連桿四種機構，自由微調支點位置與擺動幅度。',
+        svgIcon: `
+          <svg viewBox="0 0 120 72" class="w-full h-full">
+            <line x1="26" y1="54" x2="74" y2="54" stroke="#b45309" stroke-width="5" stroke-linecap="round"/>
+            <line x1="26" y1="54" x2="40" y2="22" stroke="#f59e0b" stroke-width="5" stroke-linecap="round"/>
+            <line x1="74" y1="54" x2="88" y2="22" stroke="#f59e0b" stroke-width="5" stroke-linecap="round"/>
+            <line x1="40" y1="22" x2="88" y2="22" stroke="#b45309" stroke-width="5" stroke-linecap="round"/>
+            <circle cx="26" cy="54" r="4" fill="#0f172a"/><circle cx="74" cy="54" r="4" fill="#0f172a"/>
+            <circle cx="40" cy="22" r="3.5" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
+            <circle cx="88" cy="22" r="3.5" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
+            <path d="M94 22 L106 22 M102 18 L106 22 L102 26" stroke="#e85d04" stroke-width="2" fill="none"/>
+          </svg>
+        `
+      },
+      {
+        id: 'fourbar',
+        num: '05',
+        type: 'web',
+        categories: ['linkage'],
+        title: '四連桿機構運動模擬',
+        subtitle: 'Four-Bar Linkage Kinematics',
+        defaultFile: '4Linkages_machine.html',
+        badgeText: '幾何原理',
+        badgeColor: 'bg-indigo-100 text-indigo-700 border-indigo-200',
+        accentBorder: 'hover:border-indigo-400',
+        btnColor: 'bg-indigo-600 hover:bg-indigo-700',
+        tags: ['機架 AD', '曲軸 AB', '浮桿 BC', '搖桿 CD', '死點 B₁C₁/B₂C₂'],
+        desc: '展示四連桿機架、曲軸、浮桿、搖桿幾何運動與極限死點輔助線，支援直接拖曳曲軸手動控制角度。',
+        svgIcon: `
+          <svg viewBox="0 0 120 72" class="w-full h-full">
+            <circle cx="30" cy="52" r="14" fill="none" stroke="#94a3b8" stroke-width="1.3" stroke-dasharray="3 2"/>
+            <line x1="30" y1="52" x2="92" y2="52" stroke="#1e293b" stroke-width="3.5" stroke-linecap="round"/>
+            <line x1="30" y1="52" x2="22" y2="40" stroke="#2563eb" stroke-width="3.5" stroke-linecap="round"/>
+            <line x1="22" y1="40" x2="84" y2="20" stroke="#059669" stroke-width="3.5" stroke-linecap="round"/>
+            <line x1="84" y1="20" x2="92" y2="52" stroke="#d97706" stroke-width="3.5" stroke-linecap="round"/>
+            <circle cx="30" cy="52" r="4.5" fill="#facc15" stroke="#0f172a" stroke-width="1.5"/>
+            <circle cx="92" cy="52" r="4.5" fill="#facc15" stroke="#0f172a" stroke-width="1.5"/>
+            <circle cx="22" cy="40" r="3.5" fill="#f97316" stroke="#0f172a" stroke-width="1.5"/>
+            <circle cx="84" cy="20" r="3.5" fill="#f97316" stroke="#0f172a" stroke-width="1.5"/>
+          </svg>
+        `
+      },
+      {
+        id: 'robot_setting',
+        num: '06',
+        type: 'web',
+        categories: ['project'],
+        title: '單側 X 型交叉連桿四足機械人模擬器',
+        subtitle: 'X-Crossed Four-Legged Linkage Designer',
+        defaultFile: 'robot_setting.html',
+        badgeText: '機構設計',
+        badgeColor: 'bg-rose-100 text-rose-700 border-rose-200',
+        accentBorder: 'hover:border-rose-400',
+        btnColor: 'bg-rose-600 hover:bg-rose-700',
+        tags: ['自訂連桿尺寸', '腳部弧度與角度', '足端步態軌跡', '五件零件圖'],
+        desc: '自由調校機架、曲軸、浮桿、搖桿與腳部尺寸，即時檢視單側 X 型交叉連桿擺幅與足端步行軌跡。',
+        svgIcon: `
+          <svg viewBox="0 0 120 72" class="w-full h-full">
+            <rect x="26" y="18" width="68" height="6" rx="3" fill="#15803d"/>
+            <polygon points="34,21 24,56 44,56" fill="#7f1d1d" opacity="0.9"/>
+            <polygon points="86,21 76,56 96,56" fill="#7f1d1d" opacity="0.9"/>
+            <line x1="34" y1="21" x2="86" y2="12" stroke="#2563eb" stroke-width="3.2" stroke-linecap="round"/>
+            <line x1="34" y1="12" x2="89" y2="23" stroke="#dc2626" stroke-width="3.2" stroke-linecap="round"/>
+            <ellipse cx="34" cy="58" rx="12" ry="4" fill="none" stroke="#eab308" stroke-width="1.5" stroke-dasharray="3 2"/>
+            <ellipse cx="86" cy="58" rx="12" ry="4" fill="none" stroke="#eab308" stroke-width="1.5" stroke-dasharray="3 2"/>
+          </svg>
+        `
+      },
+      {
+        id: 'four_leg_motion',
+        num: '07',
+        type: 'web',
+        categories: ['project'],
+        title: '四足步行機械人 3D 互動組裝爆炸圖',
+        subtitle: '3D Exploded Assembly & Walking Simulator',
+        defaultFile: 'four_leg_motion.html',
+        badgeText: '3D 組裝',
+        badgeColor: 'bg-sky-100 text-sky-700 border-sky-200',
+        accentBorder: 'hover:border-sky-400',
+        btnColor: 'bg-sky-600 hover:bg-sky-700',
+        tags: ['習作 P.21–29 步驟', '爆炸展開滑桿', '雙足步態模擬', '180° 反向曲軸'],
+        desc: '對應習作 P.21–29 完整 3D 組裝爆炸圖，可分段檢視底座、U 型支架、反向曲軸與啟動全機步行模擬。',
+        svgIcon: `
+          <svg viewBox="0 0 120 72" class="w-full h-full">
+            <polygon points="32,34 88,24 96,30 40,40" fill="#10b981" fill-opacity="0.8" stroke="#065f46" stroke-width="1.4"/>
+            <rect x="34" y="16" width="18" height="12" rx="2" fill="#94a3b8" stroke="#334155" stroke-width="1.2"/>
+            <polygon points="44,38 36,62 50,62" fill="#991b1b" opacity="0.85"/>
+            <polygon points="78,32 70,56 84,56" fill="#991b1b" opacity="0.85"/>
+            <line x1="42" y1="22" x2="78" y2="26" stroke="#2563eb" stroke-width="2.5"/>
+            <line x1="42" y1="32" x2="78" y2="18" stroke="#dc2626" stroke-width="2.5"/>
+          </svg>
+        `
+      },
+      {
+        id: 'screw_diagram',
+        num: '08',
+        type: 'image',
+        categories: ['project'],
+        title: '螺栓組件分解圖（接螺絲次序）',
+        subtitle: 'Bolt, Washers & Double-Nut Lock Order',
+        defaultFile: '接螺絲次序.jpg',
+        badgeText: '裝配圖解',
+        badgeColor: 'bg-slate-200 text-slate-800 border-slate-300',
+        accentBorder: 'hover:border-slate-500',
+        btnColor: 'bg-slate-800 hover:bg-slate-900',
+        tags: ['M3×16mm 螺栓', '墊圈 A / B / C', '螺帽 A & B 防鬆', 'P.29 核心要訣'],
+        desc: '清楚標示「M3×16mm 螺栓 ➔ 墊圈 A ➔ 腳部 ➔ 墊圈 B ➔ 連桿 ➔ 墊圈 C ➔ 螺帽 A ➔ 螺帽 B 防鬆」裝配次序。',
+        svgIcon: `
+          <svg viewBox="0 0 120 72" class="w-full h-full">
+            <line x1="8" y1="36" x2="112" y2="36" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4 2"/>
+            <rect x="12" y="29" width="6" height="14" rx="2" fill="#64748b"/>
+            <rect x="18" y="33" width="22" height="6" fill="#94a3b8"/>
+            <ellipse cx="47" cy="36" rx="3" ry="8" fill="none" stroke="#475569" stroke-width="2"/>
+            <rect x="54" y="20" width="7" height="32" rx="1" fill="#16a34a"/>
+            <ellipse cx="67" cy="36" rx="3" ry="8" fill="none" stroke="#475569" stroke-width="2"/>
+            <rect x="74" y="20" width="7" height="32" rx="1" fill="#dc2626"/>
+            <ellipse cx="87" cy="36" rx="3" ry="8" fill="none" stroke="#475569" stroke-width="2"/>
+            <rect x="94" y="29" width="6" height="14" rx="1.5" fill="#334155"/>
+            <rect x="103" y="29" width="6" height="14" rx="1.5" fill="none" stroke="#e85d04" stroke-width="1.6" stroke-dasharray="2 1.5"/>
+          </svg>
+        `
+      }
+    ];
+
+    // =========================================================================
+    // 2. 狀態管理與 localStorage 路徑持久化
+    // =========================================================================
+    let customPaths = {};
+    let activeCategory = 'all';
+    let searchQuery = '';
+
+    function loadSavedPaths() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          customPaths = JSON.parse(raw) || {};
+        }
+      } catch (e) {
+        customPaths = {};
+      }
+      updateCustomPathBadge();
+    }
+
+    function getResourceUrl(res) {
+      const val = customPaths[res.id];
+      return (val && val.trim() !== '') ? val.trim() : res.defaultFile;
+    }
+
+    function hasCustomPath() {
+      return RESOURCES.some(r => customPaths[r.id] && customPaths[r.id].trim() !== '' && customPaths[r.id].trim() !== r.defaultFile);
+    }
+
+    function updateCustomPathBadge() {
+      const badge = document.getElementById('customPathBadge');
+      if (hasCustomPath()) {
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toastBanner');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => {
+        el.classList.add('hidden');
+      }, 2800);
+    }
+
+    // =========================================================================
+    // 3. 動態渲染資源導覽卡片
+    // =========================================================================
+    function renderCards() {
+      const grid = document.getElementById('cardsGrid');
+      const emptyState = document.getElementById('emptyState');
+      const visibleCountEl = document.getElementById('visibleCount');
+
+      const q = searchQuery.trim().toLowerCase();
+
+      const filtered = RESOURCES.filter(res => {
+        const matchCat = activeCategory === 'all' || res.categories.includes(activeCategory);
+        if (!matchCat) return false;
+        if (!q) return true;
+
+        const fileUrl = getResourceUrl(res).toLowerCase();
+        return (
+          res.num.includes(q) ||
+          res.title.toLowerCase().includes(q) ||
+          res.subtitle.toLowerCase().includes(q) ||
+          res.desc.toLowerCase().includes(q) ||
+          fileUrl.includes(q) ||
+          res.tags.some(t => t.toLowerCase().includes(q))
+        );
+      });
+
+      visibleCountEl.textContent = filtered.length;
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+
+      grid.innerHTML = filtered.map(res => {
+        const targetUrl = getResourceUrl(res);
+        const isImage = res.type === 'image';
+
+        const tagsHtml = res.tags.map(tag =>
+          `<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-medium border border-slate-200/80">${tag}</span>`
+        ).join('');
+
+        // 按鈕區：一般網頁為直接開啟分頁；第 8 項圖片提供「放大檢視圖解」燈箱 + 「開啟原圖」雙按鈕
+        const actionButtonsHtml = isImage
+          ? `
+            <div class="grid grid-cols-5 gap-2 mt-3">
+              <button onclick="openScrewLightbox()" class="col-span-3 py-2.5 px-3 rounded-xl ${res.btnColor} text-white text-xs font-bold shadow-sm transition flex items-center justify-center gap-1.5 cursor-pointer">
+                <span>🔍 放大檢視圖解</span>
+              </button>
+              <a href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener" class="col-span-2 py-2.5 px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs font-bold transition flex items-center justify-center gap-1">
+                <span>開啟原圖 ↗</span>
+              </a>
+            </div>
+          `
+          : `
+            <a href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener" class="mt-3 w-full py-2.5 px-4 rounded-xl ${res.btnColor} text-white text-xs sm:text-sm font-bold shadow-sm transition flex items-center justify-center gap-2">
+              <span>進入互動模擬器</span>
+              <span aria-hidden="true">↗</span>
+            </a>
+          `;
+
+        return `
+          <article class="resource-card bg-white rounded-2xl border-2 border-slate-200/90 ${res.accentBorder} p-4 flex flex-col justify-between shadow-sm">
+            <div>
+              <!-- 頂部編號與類型徽章 -->
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <span class="mono px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-bold tracking-wider">
+                  ${isImage ? '圖解' : '單元'} ${res.num}
+                </span>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${res.badgeColor}">
+                  ${res.badgeText}
+                </span>
+              </div>
+
+              <!-- 動態 SVG 機械示意預覽框 -->
+              <div class="w-full h-24 rounded-xl bg-slate-50 border border-slate-200/80 p-2 mb-3 flex items-center justify-center overflow-hidden">
+                ${res.svgIcon}
+              </div>
+
+              <!-- 標題與英文副標 -->
+              <h2 class="text-base font-extrabold text-slate-900 leading-snug">
+                ${res.title}
+              </h2>
+              <div class="text-[11px] font-semibold text-slate-400 mt-0.5 mb-2">
+                ${res.subtitle}
+              </div>
+
+              <!-- 簡介 -->
+              <p class="text-xs text-slate-600 leading-relaxed mb-3">
+                ${res.desc}
+              </p>
+
+              <!-- 學習重點標籤 -->
+              <div class="flex flex-wrap gap-1.5 mb-3">
+                ${tagsHtml}
+              </div>
+            </div>
+
+            <!-- 底部檔名提示與開啟按鈕 -->
+            <div class="pt-2.5 border-t border-slate-100">
+              <div class="flex items-center justify-between text-[11px] text-slate-400">
+                <span>對應檔案：</span>
+                <code class="mono font-semibold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded truncate max-w-[175px]" title="${escapeHtml(targetUrl)}">
+                  ${escapeHtml(targetUrl)}
+                </code>
+              </div>
+              ${actionButtonsHtml}
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // =========================================================================
+    // 4. 篩選與搜尋互動控制
+    // =========================================================================
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeCategory = btn.dataset.cat;
+        document.querySelectorAll('.filter-btn').forEach(b => {
+          const isActive = b.dataset.cat === activeCategory;
+          b.className = isActive
+            ? 'filter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#e85d04] text-white shadow-sm transition cursor-pointer'
+            : 'filter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800/90 text-slate-300 hover:bg-slate-700 hover:text-white border border-slate-700 transition cursor-pointer';
+        });
+        renderCards();
+      });
+    });
+
+    const searchInput = document.getElementById('searchInput');
+    const btnClearSearch = document.getElementById('btnClearSearch');
+
+    searchInput.addEventListener('input', (e) => {
+      searchQuery = e.target.value;
+      btnClearSearch.classList.toggle('hidden', searchQuery.length === 0);
+      renderCards();
+    });
+
+    btnClearSearch.addEventListener('click', () => {
+      searchQuery = '';
+      searchInput.value = '';
+      btnClearSearch.classList.add('hidden');
+      renderCards();
+    });
+
+    function resetFilters() {
+      activeCategory = 'all';
+      searchQuery = '';
+      searchInput.value = '';
+      btnClearSearch.classList.add('hidden');
+      document.querySelectorAll('.filter-btn').forEach(b => {
+        const isAll = b.dataset.cat === 'all';
+        b.className = isAll
+          ? 'filter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#e85d04] text-white shadow-sm transition cursor-pointer'
+          : 'filter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800/90 text-slate-300 hover:bg-slate-700 hover:text-white border border-slate-700 transition cursor-pointer';
+      });
+      renderCards();
+    }
+
+    // =========================================================================
+    // 5. 燈箱一：《接螺絲次序.jpg》預覽與矢量/原圖切換
+    // =========================================================================
+    const screwLightbox = document.getElementById('screwLightbox');
+
+    function openScrewLightbox() {
+      const screwRes = RESOURCES.find(r => r.id === 'screw_diagram');
+      const url = getResourceUrl(screwRes);
+      document.getElementById('lightboxDirectLink').href = url;
+      document.getElementById('rawScrewImg').src = url;
+      switchDiagramView('vector');
+      screwLightbox.classList.remove('hidden');
+    }
+
+    function closeScrewLightbox() {
+      screwLightbox.classList.add('hidden');
+    }
+
+    function switchDiagramView(mode) {
+      const vectorWrap = document.getElementById('vectorDiagramWrap');
+      const photoWrap = document.getElementById('photoDiagramWrap');
+      const btnVec = document.getElementById('btnModeVector');
+      const btnPho = document.getElementById('btnModePhoto');
+
+      if (mode === 'vector') {
+        vectorWrap.classList.remove('hidden');
+        photoWrap.classList.add('hidden');
+        btnVec.className = 'px-2.5 py-1 rounded-md bg-slate-900 text-white font-bold transition cursor-pointer';
+        btnPho.className = 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 font-semibold transition cursor-pointer';
+      } else {
+        vectorWrap.classList.add('hidden');
+        photoWrap.classList.remove('hidden');
+        document.getElementById('rawScrewImg').style.display = 'block';
+        document.getElementById('imgFallbackNote').classList.add('hidden');
+        btnPho.className = 'px-2.5 py-1 rounded-md bg-slate-900 text-white font-bold transition cursor-pointer';
+        btnVec.className = 'px-2.5 py-1 rounded-md text-slate-600 hover:text-slate-900 font-semibold transition cursor-pointer';
+      }
+    }
+
+    document.getElementById('btnCloseLightbox').addEventListener('click', closeScrewLightbox);
+    screwLightbox.addEventListener('click', (e) => {
+      if (e.target === screwLightbox) closeScrewLightbox();
+    });
+
+    // =========================================================================
+    // 6. 燈箱二：檔案路徑自訂設定工具 (localStorage)
+    // =========================================================================
+    const pathConfigModal = document.getElementById('pathConfigModal');
+    const pathInputsList = document.getElementById('pathInputsList');
+
+    function openPathConfigModal() {
+      pathInputsList.innerHTML = RESOURCES.map(res => {
+        const currentVal = getResourceUrl(res);
+        return `
+          <div class="bg-white p-3 rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-800 truncate">
+                <span class="mono text-[#e85d04] mr-1">[${res.num}]</span>${res.title}
+              </div>
+              <div class="text-[11px] text-slate-400 mono">預設：${res.defaultFile}</div>
+            </div>
+            <input type="text" data-res-id="${res.id}" value="${escapeHtml(currentVal)}"
+              class="path-input w-full sm:w-64 px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 text-xs mono font-semibold text-slate-800 focus:outline-none focus:border-[#e85d04]" />
+          </div>
+        `;
+      }).join('');
+      pathConfigModal.classList.remove('hidden');
+    }
+
+    function closePathConfigModal() {
+      pathConfigModal.classList.add('hidden');
+    }
+
+    document.getElementById('btnOpenPathConfig').addEventListener('click', openPathConfigModal);
+    document.getElementById('btnClosePathConfig').addEventListener('click', closePathConfigModal);
+    document.getElementById('btnCancelPaths').addEventListener('click', closePathConfigModal);
+    pathConfigModal.addEventListener('click', (e) => {
+      if (e.target === pathConfigModal) closePathConfigModal();
+    });
+
+    document.getElementById('btnResetPaths').addEventListener('click', () => {
+      document.querySelectorAll('.path-input').forEach(inp => {
+        const res = RESOURCES.find(r => r.id === inp.dataset.resId);
+        if (res) inp.value = res.defaultFile;
+      });
+    });
+
+    document.getElementById('btnSavePaths').addEventListener('click', () => {
+      const nextPaths = {};
+      document.querySelectorAll('.path-input').forEach(inp => {
+        const id = inp.dataset.resId;
+        const val = inp.value.trim();
+        const res = RESOURCES.find(r => r.id === id);
+        if (val && res && val !== res.defaultFile) {
+          nextPaths[id] = val;
+        }
+      });
+      customPaths = nextPaths;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(customPaths));
+      } catch (e) {
+        // 忽略無痕模式寫入限制
+      }
+      updateCustomPathBadge();
+      renderCards();
+      closePathConfigModal();
+      showToast('✓ 已儲存並套用所有檔案連結路徑！');
+    });
+
+    // ESC 鍵關閉任何開啟的燈箱
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeScrewLightbox();
+        closePathConfigModal();
+      }
+    });
+
+    // 初始化啟動
+    window.onload = function () {
+      loadSavedPaths();
+      renderCards();
+    };
+  </script>
+</body>
+</html>

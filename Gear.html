@@ -1,0 +1,1339 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>齒輪速度比與扭力互動模擬器（中一教學版）</title>
+  <!-- 載入 Tailwind CSS 與 Google Fonts -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+    }
+    /* 自訂捲軸樣式，讓右側齒輪清單更美觀 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 8px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 8px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen p-3 sm:p-5">
+
+  <!-- 頂部標題與模式切換列 -->
+  <header class="max-w-7xl mx-auto mb-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
+    <div>
+      <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 flex items-center gap-2">
+        <span class="text-2xl sm:text-3xl">⚙️</span>
+        <span>齒輪速度比與扭力互動模擬器</span>
+        <span class="text-xs font-bold bg-blue-100 text-blue-700 px-2.5 py-1 rounded-full">中一教學版</span>
+      </h1>
+      <p class="text-xs sm:text-sm text-slate-500 mt-0.5">即時調整齒輪數量與齒數，觀察「速度」與「扭力」的交換關係</p>
+    </div>
+
+    <!-- 雙模式切換按鈕組 -->
+    <div class="w-full md:w-auto flex bg-slate-200/90 p-1 rounded-xl border border-slate-300/70 shadow-inner">
+      <button id="tabSimple" onclick="switchMode('simple')" class="flex-1 sm:flex-initial px-4 py-2.5 rounded-lg text-sm font-bold transition-all bg-blue-600 text-white shadow-sm cursor-pointer">
+        模式一：單排齒輪列 (2–5個)
+      </button>
+      <button id="tabCompound" onclick="switchMode('compound')" class="flex-1 sm:flex-initial px-4 py-2.5 rounded-lg text-sm font-bold transition-all text-slate-600 hover:text-slate-900 cursor-pointer">
+        模式二：複式齒輪組 (最多4個＋側視圖)
+      </button>
+    </div>
+  </header>
+
+  <!-- 主內容雙欄佈局 -->
+  <main class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+    <!-- 左側主視覺與儀表板區塊 (佔 7/12 寬度) -->
+    <section class="lg:col-span-7 flex flex-col gap-4">
+      <div class="bg-white rounded-2xl p-3 sm:p-4 shadow-sm border border-slate-200">
+        <!-- 畫布頂部圖例與暫停按鈕 -->
+        <div class="flex flex-wrap justify-between items-center gap-2 mb-2.5">
+          <div id="canvasLegend" class="flex flex-wrap items-center gap-3 text-xs font-semibold text-slate-600">
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-red-500 inline-block"></span>主動輪（輸入）</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span>被動輪（輸出）</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-slate-500 inline-block"></span>中間惰輪</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="resetCounters()" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 transition cursor-pointer" title="將圈數計數器歸零">
+              🔄 圈數歸零
+            </button>
+            <button id="pauseBtn" onclick="togglePause()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 transition cursor-pointer">
+              ⏸ 暫停運轉
+            </button>
+          </div>
+        </div>
+
+        <!-- 互動畫布容器 -->
+        <div id="canvasContainer" class="relative w-full h-[380px] md:h-[430px] bg-slate-900 rounded-xl overflow-hidden border border-slate-800 shadow-inner transition-all duration-300">
+          <canvas id="gearCanvas" class="block w-full h-full"></canvas>
+          <!-- 模式二同軸提示標籤 -->
+          <div id="compoundOverlayTip" class="hidden absolute bottom-2.5 left-3 right-3 bg-slate-800/90 backdrop-blur-sm text-slate-200 text-xs px-3 py-1.5 rounded-lg border border-slate-700 flex items-center justify-between">
+            <span>🔗 <strong>同軸與重疊結構：</strong>右方側視圖清楚展示 <strong>#2 與 #3 固定在同一根中間軸上</strong>，前後錯開重疊並同步旋轉！</span>
+          </div>
+        </div>
+
+        <!-- 數據儀表板三張卡片 -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3.5">
+          <!-- 卡片 1：總齒輪比 -->
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 border-l-4 border-l-blue-600 text-center">
+            <div class="text-xs font-semibold text-slate-500">總齒輪速度比（從動 ÷ 主動）</div>
+            <div id="resRatio" class="text-xl sm:text-2xl font-extrabold text-slate-900 my-0.5">3.00 : 1</div>
+            <div id="resRatioType" class="text-xs font-bold text-blue-700">減速傳動（齒輪比高）</div>
+          </div>
+
+          <!-- 卡片 2：輸出轉速 -->
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 border-l-4 border-l-red-500 text-center">
+            <div class="text-xs font-semibold text-slate-500">最終輸出轉速 (RPM)</div>
+            <div id="resRpm" class="text-xl sm:text-2xl font-extrabold text-slate-900 my-0.5">40.0 RPM</div>
+            <div id="resDir" class="text-xs font-medium text-slate-600">轉向：逆時針 ↺（與輸入反向）</div>
+          </div>
+
+          <!-- 卡片 3：輸出扭力 -->
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 border-l-4 border-l-emerald-500 text-center">
+            <div class="text-xs font-semibold text-slate-500">最終輸出扭力（旋轉力量）</div>
+            <div id="resTorque" class="text-xl sm:text-2xl font-extrabold text-slate-900 my-0.5">6.00 N·m</div>
+            <div id="resMechAdv" class="text-xs font-medium text-slate-600">機械利益：3.00 倍</div>
+          </div>
+        </div>
+
+        <!-- 模式二專屬：雙級逐步計算公式框 -->
+        <div id="compoundMathBox" class="hidden mt-3 p-3 bg-indigo-50/80 border border-indigo-200 rounded-xl text-xs sm:text-sm text-indigo-950 leading-relaxed"></div>
+
+        <!-- 教學核心結論橫幅 -->
+        <div id="conclusionBanner" class="mt-3 p-3 rounded-xl font-bold text-xs sm:text-sm text-center bg-amber-100 text-amber-900 border border-amber-300">
+          💡 結論：速度比高（3.00 &gt; 1）→ 扭力變大、速度變低（慢但有力，適合爬坡！）
+        </div>
+      </div>
+    </section>
+
+    <!-- 右側控制面板區塊 (佔 5/12 寬度) -->
+    <aside class="lg:col-span-5 flex flex-col gap-4">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-col gap-4">
+
+        <!-- 提示訊息框（取代 alert） -->
+        <div id="toastMsg" class="hidden p-2.5 rounded-lg bg-rose-100 border border-rose-300 text-rose-800 text-xs font-bold text-center"></div>
+
+        <!-- ==================== 模式一專用控制區 ==================== -->
+        <div id="simpleControls" class="flex flex-col gap-3.5 pb-3.5 border-b border-slate-200">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-bold text-slate-800">
+              齒輪數量：<span id="simpleCountText" class="text-blue-600 text-base">2</span> / 5 個
+            </span>
+            <div class="flex gap-2">
+              <button id="addSimpleBtn" onclick="addSimpleGear()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white transition cursor-pointer">
+                + 增加齒輪
+              </button>
+              <button id="remSimpleBtn" onclick="remSimpleGear()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-100 hover:bg-rose-200 disabled:bg-slate-100 disabled:text-slate-400 text-rose-700 transition cursor-pointer">
+                - 減少
+              </button>
+            </div>
+          </div>
+
+          <!-- 快速教學預設 -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-xs font-semibold text-slate-500 mr-1">教學預設：</span>
+            <button onclick="applySimplePreset('high')" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 cursor-pointer">爬坡模式 (3:1)</button>
+            <button onclick="applySimplePreset('low')" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 cursor-pointer">衝刺模式 (1:3)</button>
+            <button onclick="applySimplePreset('idler')" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 cursor-pointer">三輪加惰輪</button>
+          </div>
+
+          <!-- 指定主動輪與被動輪 -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-bold text-red-600 mb-1">指定主動輪（輸入）</label>
+              <select id="driverSelect" onchange="updateSimpleRoles()" class="w-full p-2 rounded-lg border border-slate-300 bg-slate-50 text-xs font-semibold text-slate-800 focus:outline-none focus:border-blue-500"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-emerald-600 mb-1">指定被動輪（輸出）</label>
+              <select id="drivenSelect" onchange="updateSimpleRoles()" class="w-full p-2 rounded-lg border border-slate-300 bg-slate-50 text-xs font-semibold text-slate-800 focus:outline-none focus:border-blue-500"></select>
+            </div>
+          </div>
+
+          <!-- 目標齒輪比反推滑桿 -->
+          <div>
+            <div class="flex justify-between items-center mb-1">
+              <label class="text-xs font-bold text-slate-700">直接調校目標速度比（自動調整被動輪齒數）</label>
+              <span id="ratioSliderVal" class="text-xs font-extrabold text-blue-600 bg-blue-50 px-2 py-0.5 rounded">3.00 : 1</span>
+            </div>
+            <input type="range" id="ratioSlider" min="0.25" max="4.0" step="0.05" value="3.0" oninput="tuneSimpleRatio(this.value)" class="w-full accent-blue-600 cursor-pointer">
+          </div>
+        </div>
+
+        <!-- ==================== 模式二專用控制區 ==================== -->
+        <div id="compoundControls" class="hidden flex flex-col gap-3.5 pb-3.5 border-b border-slate-200">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-bold text-slate-800">
+              複式齒輪數量：<span id="compoundCountText" class="text-indigo-600 text-base">4</span> 個 (上限 4)
+            </span>
+            <div class="flex gap-2">
+              <button id="btnComp3" onclick="setCompoundCount(3)" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-200 text-slate-700 transition cursor-pointer">
+                3 齒輪模式
+              </button>
+              <button id="btnComp4" onclick="setCompoundCount(4)" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white transition cursor-pointer">
+                4 齒輪雙級
+              </button>
+            </div>
+          </div>
+
+          <!-- 複式教學預設 -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-xs font-semibold text-slate-500 mr-1">複式預設：</span>
+            <button onclick="applyCompPreset('crane')" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 cursor-pointer">超高扭力吊車 (9:1)</button>
+            <button onclick="applyCompPreset('fan')" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 cursor-pointer">超高速風扇 (1:9)</button>
+            <button onclick="applyCompPreset('cancel')" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 cursor-pointer">一減一增抵消 (1:1)</button>
+          </div>
+        </div>
+
+        <!-- ==================== 共用馬達輸入參數 ==================== -->
+        <div class="flex flex-col gap-2.5 pb-3.5 border-b border-slate-200">
+          <div>
+            <div class="flex justify-between items-center mb-1">
+              <label class="text-xs font-bold text-slate-700">輸入轉速 (RPM)</label>
+              <div class="flex items-center gap-1">
+                <input type="number" id="inputRpmNum" min="10" max="300" value="120" oninput="syncInput('rpm', this.value)" class="w-16 px-2 py-0.5 text-right text-xs font-bold border border-slate-300 rounded">
+                <span class="text-xs text-slate-500">RPM</span>
+              </div>
+            </div>
+            <input type="range" id="inputRpmRange" min="10" max="300" value="120" oninput="syncInput('rpm', this.value)" class="w-full accent-red-500 cursor-pointer">
+          </div>
+
+          <div>
+            <div class="flex justify-between items-center mb-1">
+              <label class="text-xs font-bold text-slate-700">輸入扭力 (N·m)</label>
+              <div class="flex items-center gap-1">
+                <input type="number" id="inputTorqueNum" min="1" max="50" value="2" oninput="syncInput('torque', this.value)" class="w-16 px-2 py-0.5 text-right text-xs font-bold border border-slate-300 rounded">
+                <span class="text-xs text-slate-500">N·m</span>
+              </div>
+            </div>
+            <input type="range" id="inputTorqueRange" min="1" max="50" value="2" oninput="syncInput('torque', this.value)" class="w-full accent-emerald-600 cursor-pointer">
+          </div>
+        </div>
+
+        <!-- ==================== 個別齒輪齒數調整清單 ==================== -->
+        <div class="flex flex-col gap-2">
+          <div class="flex justify-between items-center">
+            <span class="text-xs font-bold text-slate-700">個別齒輪齒數設定（即時改變齒形大小與轉圈數）</span>
+          </div>
+          <!-- 模式一清單 -->
+          <div id="simpleGearList" class="max-h-[290px] overflow-y-auto flex flex-col gap-2 pr-1"></div>
+          <!-- 模式二清單 -->
+          <div id="compoundGearList" class="hidden max-h-[320px] overflow-y-auto flex flex-col gap-2 pr-1"></div>
+        </div>
+
+      </div>
+    </aside>
+  </main>
+
+<script>
+  const canvas = document.getElementById('gearCanvas');
+  const ctx = canvas.getContext('2d');
+
+  // ==================== 全域狀態變數 ====================
+  let currentMode = 'simple'; // 'simple' 或 'compound'
+  let isPaused = false;
+  let lastTime = performance.now();
+  const MODULE = 4.2; // 齒輪模數（控制畫面大小比例）
+
+  // 模式一狀態（單排 2-5 個齒輪）
+  let simpleGears = [
+    { teeth: 10, angle: 0, turns: 0 },
+    { teeth: 30, angle: 0, turns: 0 }
+  ];
+  let driverIdx = 0;
+  let drivenIdx = 1;
+  let simpleRpm = 120;
+  let simpleTorque = 2;
+
+  // 模式二狀態（複式齒輪組 3 或 4 個齒輪）
+  let compoundCount = 4;
+  let compoundGears = [
+    { teeth: 10, angle: 0, turns: 0 }, // #1 第一級主動輪（前排）
+    { teeth: 30, angle: 0, turns: 0 }, // #2 第一級從動輪（前排）
+    { teeth: 10, angle: 0, turns: 0 }, // #3 第二級主動輪（後排・與#2同軸）
+    { teeth: 30, angle: 0, turns: 0 }  // #4 最終被動輪（後排）
+  ];
+  let compoundRpm = 120;
+  let compoundTorque = 2;
+
+  // ==================== 初始化與自適應畫布 ====================
+  function init() {
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+    renderSimpleControls();
+    renderCompoundControls();
+    updateDashboard();
+    requestAnimationFrame(animate);
+  }
+
+  function resizeCanvas() {
+    const container = document.getElementById('canvasContainer');
+    const rect = container.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function showToast(msg) {
+    const toast = document.getElementById('toastMsg');
+    toast.textContent = msg;
+    toast.classList.remove('hidden');
+    clearTimeout(toast._timer);
+    toast._timer = setTimeout(() => {
+      toast.classList.add('hidden');
+    }, 3000);
+  }
+
+  function togglePause() {
+    isPaused = !isPaused;
+    const btn = document.getElementById('pauseBtn');
+    btn.textContent = isPaused ? '▶ 繼續運轉' : '⏸ 暫停運轉';
+    btn.className = isPaused
+      ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border border-emerald-300 transition cursor-pointer'
+      : 'px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 transition cursor-pointer';
+  }
+
+  function resetCounters() {
+    simpleGears.forEach(g => { g.turns = 0; g.angle = 0; });
+    compoundGears.forEach(g => { g.turns = 0; g.angle = 0; });
+  }
+
+  // ==================== 模式切換 ====================
+  function switchMode(mode) {
+    currentMode = mode;
+    const tabSimple = document.getElementById('tabSimple');
+    const tabCompound = document.getElementById('tabCompound');
+    const simpleControls = document.getElementById('simpleControls');
+    const compoundControls = document.getElementById('compoundControls');
+    const simpleGearList = document.getElementById('simpleGearList');
+    const compoundGearList = document.getElementById('compoundGearList');
+    const compoundMathBox = document.getElementById('compoundMathBox');
+    const compoundOverlayTip = document.getElementById('compoundOverlayTip');
+    const canvasLegend = document.getElementById('canvasLegend');
+    const canvasContainer = document.getElementById('canvasContainer');
+
+    if (mode === 'simple') {
+      tabSimple.className = 'flex-1 sm:flex-initial px-4 py-2.5 rounded-lg text-sm font-bold transition-all bg-blue-600 text-white shadow-sm cursor-pointer';
+      tabCompound.className = 'flex-1 sm:flex-initial px-4 py-2.5 rounded-lg text-sm font-bold transition-all text-slate-600 hover:text-slate-900 cursor-pointer';
+      simpleControls.classList.remove('hidden');
+      compoundControls.classList.add('hidden');
+      simpleGearList.classList.remove('hidden');
+      compoundGearList.classList.add('hidden');
+      compoundMathBox.classList.add('hidden');
+      compoundOverlayTip.classList.add('hidden');
+
+      canvasContainer.className = 'relative w-full h-[380px] md:h-[430px] bg-slate-900 rounded-xl overflow-hidden border border-slate-800 shadow-inner transition-all duration-300';
+
+      canvasLegend.innerHTML = `
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-red-500 inline-block"></span>主動輪（輸入）</span>
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span>被動輪（輸出）</span>
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-slate-500 inline-block"></span>中間惰輪</span>
+      `;
+      syncInput('rpm', simpleRpm, false);
+      syncInput('torque', simpleTorque, false);
+    } else {
+      tabCompound.className = 'flex-1 sm:flex-initial px-4 py-2.5 rounded-lg text-sm font-bold transition-all bg-indigo-600 text-white shadow-sm cursor-pointer';
+      tabSimple.className = 'flex-1 sm:flex-initial px-4 py-2.5 rounded-lg text-sm font-bold transition-all text-slate-600 hover:text-slate-900 cursor-pointer';
+      simpleControls.classList.add('hidden');
+      compoundControls.classList.remove('hidden');
+      simpleGearList.classList.add('hidden');
+      compoundGearList.classList.remove('hidden');
+      compoundMathBox.classList.remove('hidden');
+      compoundOverlayTip.classList.remove('hidden');
+
+      canvasContainer.className = 'relative w-full h-[560px] md:h-[460px] bg-slate-900 rounded-xl overflow-hidden border border-slate-800 shadow-inner transition-all duration-300';
+
+      canvasLegend.innerHTML = `
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-red-500 inline-block"></span>#1 主動輪</span>
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-blue-500 inline-block"></span>#2 第一級從動</span>
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-500 inline-block"></span>#3 第二級主動/同軸</span>
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span>#4 最終被動輪</span>
+      `;
+      syncInput('rpm', compoundRpm, false);
+      syncInput('torque', compoundTorque, false);
+    }
+
+    resizeCanvas();
+    updateDashboard();
+  }
+
+  // ==================== 模式一：單排齒輪列邏輯 ====================
+  function addSimpleGear() {
+    if (simpleGears.length >= 5) return;
+    simpleGears.push({ teeth: 16, angle: 0, turns: 0 });
+    drivenIdx = simpleGears.length - 1;
+    renderSimpleControls();
+    updateDashboard();
+  }
+
+  function remSimpleGear() {
+    if (simpleGears.length <= 2) return;
+    simpleGears.pop();
+    if (driverIdx >= simpleGears.length) driverIdx = 0;
+    if (drivenIdx >= simpleGears.length) drivenIdx = simpleGears.length - 1;
+    if (driverIdx === drivenIdx) drivenIdx = driverIdx === 0 ? 1 : 0;
+    renderSimpleControls();
+    updateDashboard();
+  }
+
+  function applySimplePreset(type) {
+    if (type === 'high') {
+      simpleGears = [{ teeth: 10, angle: 0, turns: 0 }, { teeth: 30, angle: 0, turns: 0 }];
+      driverIdx = 0; drivenIdx = 1;
+    } else if (type === 'low') {
+      simpleGears = [{ teeth: 30, angle: 0, turns: 0 }, { teeth: 10, angle: 0, turns: 0 }];
+      driverIdx = 0; drivenIdx = 1;
+    } else if (type === 'idler') {
+      simpleGears = [
+        { teeth: 12, angle: 0, turns: 0 },
+        { teeth: 20, angle: 0, turns: 0 },
+        { teeth: 24, angle: 0, turns: 0 }
+      ];
+      driverIdx = 0; drivenIdx = 2;
+    }
+    renderSimpleControls();
+    updateDashboard();
+  }
+
+  function updateSimpleRoles() {
+    const newDriver = parseInt(document.getElementById('driverSelect').value);
+    const newDriven = parseInt(document.getElementById('drivenSelect').value);
+    if (newDriver === newDriven) {
+      showToast('⚠️ 主動輪與被動輪不能為同一個齒輪！');
+      renderSimpleControls();
+      return;
+    }
+    driverIdx = newDriver;
+    drivenIdx = newDriven;
+    renderSimpleControls();
+    updateDashboard();
+  }
+
+  function tuneSimpleRatio(targetVal) {
+    const r = parseFloat(targetVal);
+    document.getElementById('ratioSliderVal').textContent = `${r.toFixed(2)} : 1`;
+    const zDriver = simpleGears[driverIdx].teeth;
+    simpleGears[drivenIdx].teeth = Math.min(36, Math.max(8, Math.round(zDriver * r)));
+    renderSimpleControls();
+    updateDashboard();
+  }
+
+  function changeSimpleTeeth(idx, val) {
+    val = Math.min(36, Math.max(8, parseInt(val) || 8));
+    simpleGears[idx].teeth = val;
+    renderSimpleControls();
+    updateDashboard();
+  }
+
+  function renderSimpleControls() {
+    document.getElementById('simpleCountText').textContent = simpleGears.length;
+    document.getElementById('addSimpleBtn').disabled = simpleGears.length >= 5;
+    document.getElementById('remSimpleBtn').disabled = simpleGears.length <= 2;
+
+    const dSel = document.getElementById('driverSelect');
+    const vSel = document.getElementById('drivenSelect');
+    dSel.innerHTML = '';
+    vSel.innerHTML = '';
+
+    const list = document.getElementById('simpleGearList');
+    list.innerHTML = '';
+
+    simpleGears.forEach((g, i) => {
+      dSel.innerHTML += `<option value="${i}" ${i === driverIdx ? 'selected' : ''}>齒輪 #${i + 1} (${g.teeth} 齒)</option>`;
+      vSel.innerHTML += `<option value="${i}" ${i === drivenIdx ? 'selected' : ''}>齒輪 #${i + 1} (${g.teeth} 齒)</option>`;
+
+      const isDriver = i === driverIdx;
+      const isDriven = i === drivenIdx;
+      let badgeText = '中間惰輪';
+      let badgeCls = 'bg-slate-500 text-white';
+      let boxCls = 'border-slate-200 bg-slate-50';
+
+      if (isDriver) {
+        badgeText = '主動輪（輸入）';
+        badgeCls = 'bg-red-500 text-white';
+        boxCls = 'border-red-300 bg-red-50/50';
+      } else if (isDriven) {
+        badgeText = '被動輪（輸出）';
+        badgeCls = 'bg-emerald-500 text-white';
+        boxCls = 'border-emerald-300 bg-emerald-50/50';
+      }
+
+      list.innerHTML += `
+        <div class="p-2.5 rounded-xl border ${boxCls}">
+          <div class="flex justify-between items-center mb-1.5">
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs font-extrabold text-slate-800">齒輪 #${i + 1}</span>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-md ${badgeCls}">${badgeText}</span>
+            </div>
+            <div class="text-xs font-bold text-slate-700">
+              <span class="text-blue-700">${g.teeth} 齒</span>
+              <span class="text-slate-400 mx-1">|</span>
+              <span id="simpleTurn_${i}" class="text-slate-600">${g.turns.toFixed(1)} 圈</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] text-slate-400 font-semibold">8齒</span>
+            <input type="range" min="8" max="36" value="${g.teeth}" oninput="changeSimpleTeeth(${i}, this.value)" class="flex-1 accent-blue-600 cursor-pointer">
+            <span class="text-[11px] text-slate-400 font-semibold">36齒</span>
+          </div>
+        </div>
+      `;
+    });
+  }
+
+  // ==================== 模式二：複式齒輪組邏輯 ====================
+  function setCompoundCount(count) {
+    compoundCount = count;
+    const btn3 = document.getElementById('btnComp3');
+    const btn4 = document.getElementById('btnComp4');
+    if (count === 3) {
+      btn3.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white transition cursor-pointer';
+      btn4.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-200 text-slate-700 transition cursor-pointer';
+    } else {
+      btn4.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white transition cursor-pointer';
+      btn3.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-200 text-slate-700 transition cursor-pointer';
+    }
+    document.getElementById('compoundCountText').textContent = count;
+    renderCompoundControls();
+    updateDashboard();
+  }
+
+  function applyCompPreset(type) {
+    setCompoundCount(4);
+    if (type === 'crane') {
+      compoundGears = [
+        { teeth: 10, angle: 0, turns: 0 },
+        { teeth: 30, angle: 0, turns: 0 },
+        { teeth: 10, angle: 0, turns: 0 },
+        { teeth: 30, angle: 0, turns: 0 }
+      ];
+    } else if (type === 'fan') {
+      compoundGears = [
+        { teeth: 30, angle: 0, turns: 0 },
+        { teeth: 10, angle: 0, turns: 0 },
+        { teeth: 30, angle: 0, turns: 0 },
+        { teeth: 10, angle: 0, turns: 0 }
+      ];
+    } else if (type === 'cancel') {
+      compoundGears = [
+        { teeth: 12, angle: 0, turns: 0 },
+        { teeth: 24, angle: 0, turns: 0 },
+        { teeth: 24, angle: 0, turns: 0 },
+        { teeth: 12, angle: 0, turns: 0 }
+      ];
+    }
+    renderCompoundControls();
+    updateDashboard();
+  }
+
+  function changeCompoundTeeth(idx, val) {
+    val = Math.min(36, Math.max(8, parseInt(val) || 8));
+    compoundGears[idx].teeth = val;
+    renderCompoundControls();
+    updateDashboard();
+  }
+
+  function renderCompoundControls() {
+    const list = document.getElementById('compoundGearList');
+    list.innerHTML = '';
+
+    const roles4 = [
+      { title: '齒輪 #1 (Z₁)', role: '第一級主動輪（前排・接馬達）', badgeClass: 'bg-red-500 text-white', boxClass: 'border-red-300 bg-red-50/50' },
+      { title: '齒輪 #2 (Z₂)', role: '第一級從動輪（前排・與 #3 同軸）', badgeClass: 'bg-blue-500 text-white', boxClass: 'border-blue-300 bg-blue-50/50' },
+      { title: '齒輪 #3 (Z₃)', role: '第二級主動輪（後排・與 #2 同軸）', badgeClass: 'bg-amber-500 text-white', boxClass: 'border-amber-300 bg-amber-50/50' },
+      { title: '齒輪 #4 (Z₄)', role: '最終被動輪（後排・動力輸出）', badgeClass: 'bg-emerald-500 text-white', boxClass: 'border-emerald-300 bg-emerald-50/50' }
+    ];
+
+    const roles3 = [
+      { title: '齒輪 #1 (Z₁)', role: '第一級主動輪（前排・接馬達）', badgeClass: 'bg-red-500 text-white', boxClass: 'border-red-300 bg-red-50/50' },
+      { title: '齒輪 #2 (Z₂)', role: '第一級從動輪（前排・與 #3 同軸）', badgeClass: 'bg-blue-500 text-white', boxClass: 'border-blue-300 bg-blue-50/50' },
+      { title: '齒輪 #3 (Z₃)', role: '同軸輸出輪（後排・與 #2 同步轉動）', badgeClass: 'bg-emerald-500 text-white', boxClass: 'border-emerald-300 bg-emerald-50/50' }
+    ];
+
+    const activeRoles = compoundCount === 4 ? roles4 : roles3;
+
+    activeRoles.forEach((info, i) => {
+      const g = compoundGears[i];
+      list.innerHTML += `
+        <div class="p-2.5 rounded-xl border ${info.boxClass}">
+          <div class="flex justify-between items-center mb-1.5">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-xs font-extrabold text-slate-800">${info.title}</span>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-md ${info.badgeClass}">${info.role}</span>
+            </div>
+            <div class="text-xs font-bold text-slate-700 shrink-0">
+              <span class="text-indigo-700">${g.teeth} 齒</span>
+              <span class="text-slate-400 mx-1">|</span>
+              <span id="compTurn_${i}" class="text-slate-600">${g.turns.toFixed(1)} 圈</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] text-slate-400 font-semibold">8齒</span>
+            <input type="range" min="8" max="36" value="${g.teeth}" oninput="changeCompoundTeeth(${i}, this.value)" class="flex-1 accent-indigo-600 cursor-pointer">
+            <span class="text-[11px] text-slate-400 font-semibold">36齒</span>
+          </div>
+        </div>
+      `;
+    });
+  }
+
+  // ==================== 共用輸入同步與儀表板計算 ====================
+  function syncInput(type, val, shouldUpdate = true) {
+    val = Math.max(1, Number(val) || 1);
+    if (type === 'rpm') {
+      val = Math.min(300, Math.max(10, val));
+      if (currentMode === 'simple') simpleRpm = val;
+      else compoundRpm = val;
+      document.getElementById('inputRpmRange').value = val;
+      document.getElementById('inputRpmNum').value = val;
+    } else {
+      val = Math.min(50, Math.max(1, val));
+      if (currentMode === 'simple') simpleTorque = val;
+      else compoundTorque = val;
+      document.getElementById('inputTorqueRange').value = val;
+      document.getElementById('inputTorqueNum').value = val;
+    }
+    if (shouldUpdate) updateDashboard();
+  }
+
+  function updateDashboard() {
+    let ratio = 1;
+    let inRpm = 120;
+    let inTorque = 2;
+    let sameDir = false;
+
+    if (currentMode === 'simple') {
+      const zDriver = simpleGears[driverIdx].teeth;
+      const zDriven = simpleGears[drivenIdx].teeth;
+      ratio = zDriven / zDriver;
+      inRpm = simpleRpm;
+      inTorque = simpleTorque;
+      sameDir = (Math.abs(drivenIdx - driverIdx) % 2 === 0);
+
+      document.getElementById('ratioSlider').value = Math.min(4, Math.max(0.25, ratio));
+      document.getElementById('ratioSliderVal').textContent = `${ratio.toFixed(2)} : 1`;
+    } else {
+      const z1 = compoundGears[0].teeth;
+      const z2 = compoundGears[1].teeth;
+      const z3 = compoundGears[2].teeth;
+      const z4 = compoundGears[3].teeth;
+      inRpm = compoundRpm;
+      inTorque = compoundTorque;
+
+      const i1 = z2 / z1;
+      const mathBox = document.getElementById('compoundMathBox');
+
+      if (compoundCount === 3) {
+        ratio = i1;
+        sameDir = false;
+        mathBox.innerHTML = `
+          <div class="font-bold text-indigo-900 mb-1">📐 3 齒輪同軸傳動算式分解：</div>
+          <div>① <strong>第一級速度比 (i₁)：</strong> #2 (${z2}齒) ÷ #1 (${z1}齒) = <strong>${i1.toFixed(2)}</strong></div>
+          <div>② <strong>同軸傳動特性：</strong> #3 (${z3}齒) 與 #2 固定在同一根軸上，兩者轉速與方向完全相同，因此<strong>總速度比 = ${ratio.toFixed(2)} : 1</strong></div>
+        `;
+      } else {
+        const i2 = z4 / z3;
+        ratio = i1 * i2;
+        sameDir = true; // 經過兩次嚙合反向，最終與 #1 同向
+        mathBox.innerHTML = `
+          <div class="font-bold text-indigo-900 mb-1">📐 4 齒輪雙級複式算式分解：</div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-1">
+            <div>① 第一級 (i₁) = ${z2} ÷ ${z1} = <strong>${i1.toFixed(2)}</strong></div>
+            <div>② 第二級 (i₂) = ${z4} ÷ ${z3} = <strong>${i2.toFixed(2)}</strong></div>
+            <div>③ 總速度比 = ${i1.toFixed(2)} × ${i2.toFixed(2)} = <strong>${ratio.toFixed(2)} : 1</strong></div>
+          </div>
+        `;
+      }
+    }
+
+    const outRpm = inRpm / ratio;
+    const outTorque = inTorque * ratio;
+
+    document.getElementById('resRatio').textContent = `${ratio.toFixed(2)} : 1`;
+    document.getElementById('resRpm').textContent = `${outRpm.toFixed(1)} RPM`;
+    document.getElementById('resTorque').textContent = `${outTorque.toFixed(2)} N·m`;
+    document.getElementById('resMechAdv').textContent = `機械利益：${ratio.toFixed(2)} 倍`;
+    document.getElementById('resDir').textContent = sameDir
+      ? '轉向：順時針 ↻（與輸入同向）'
+      : '轉向：逆時針 ↺（與輸入反向）';
+
+    const banner = document.getElementById('conclusionBanner');
+    const ratioType = document.getElementById('resRatioType');
+
+    if (ratio > 1.02) {
+      ratioType.textContent = '減速傳動（齒輪比高）';
+      ratioType.className = 'text-xs font-bold text-amber-700';
+      banner.className = 'mt-3 p-3 rounded-xl font-bold text-xs sm:text-sm text-center bg-amber-100 text-amber-900 border border-amber-300';
+      banner.textContent = `💡 結論：速度比高（${ratio.toFixed(2)} > 1）→ 扭力放大至 ${outTorque.toFixed(1)} N·m、速度降低至 ${outRpm.toFixed(0)} RPM（慢但有力，適合爬坡！）`;
+    } else if (ratio < 0.98) {
+      ratioType.textContent = '增速傳動（齒輪比細）';
+      ratioType.className = 'text-xs font-bold text-blue-700';
+      banner.className = 'mt-3 p-3 rounded-xl font-bold text-xs sm:text-sm text-center bg-blue-100 text-blue-900 border border-blue-300';
+      banner.textContent = `🚀 結論：速度比細（${ratio.toFixed(2)} < 1）→ 速度加快至 ${outRpm.toFixed(0)} RPM、扭力降至 ${outTorque.toFixed(1)} N·m（快但較無力，適合高速衝刺！）`;
+    } else {
+      ratioType.textContent = '直接傳動（1 : 1）';
+      ratioType.className = 'text-xs font-bold text-slate-600';
+      banner.className = 'mt-3 p-3 rounded-xl font-bold text-xs sm:text-sm text-center bg-slate-200 text-slate-800 border border-slate-300';
+      banner.textContent = `⚖️ 結論：總速度比等於 1 : 1 → 輸出速度與扭力維持不變，僅傳遞動力或改變轉向！`;
+    }
+  }
+
+  // ==================== Canvas 核心繪圖函式 ====================
+  function drawGear(x, y, teeth, angle, fillColor, strokeColor = '#ffffff', alpha = 1.0, innerRatio = 0.62) {
+    const pitchR = (teeth * MODULE) / 2;
+    const outerR = pitchR + MODULE * 0.85;
+    const rootR = pitchR - MODULE * 0.95;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+
+    // 繪製齒輪外齒輪廓
+    ctx.beginPath();
+    const step = (Math.PI * 2) / teeth;
+    for (let i = 0; i < teeth; i++) {
+      const a0 = i * step;
+      const a1 = a0 + step * 0.18;
+      const a2 = a0 + step * 0.32;
+      const a3 = a0 + step * 0.68;
+      const a4 = a0 + step * 0.82;
+
+      if (i === 0) ctx.moveTo(Math.cos(a0) * rootR, Math.sin(a0) * rootR);
+      else ctx.lineTo(Math.cos(a0) * rootR, Math.sin(a0) * rootR);
+
+      ctx.lineTo(Math.cos(a1) * rootR, Math.sin(a1) * rootR);
+      ctx.lineTo(Math.cos(a2) * outerR, Math.sin(a2) * outerR);
+      ctx.lineTo(Math.cos(a3) * outerR, Math.sin(a3) * outerR);
+      ctx.lineTo(Math.cos(a4) * rootR, Math.sin(a4) * rootR);
+    }
+    ctx.closePath();
+
+    ctx.fillStyle = fillColor;
+    ctx.fill();
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = strokeColor;
+    ctx.stroke();
+
+    // 內部簍空圓盤
+    ctx.beginPath();
+    ctx.arc(0, 0, rootR * innerRatio, 0, Math.PI * 2);
+    ctx.fillStyle = '#0f172a';
+    ctx.fill();
+
+    // 黃色旋轉參考指針（方便學生計算轉動圈數）
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(rootR * 0.86, 0);
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = '#facc15';
+    ctx.stroke();
+
+    // 中心軸孔
+    ctx.beginPath();
+    ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fill();
+
+    ctx.restore();
+    return outerR;
+  }
+
+  // 主動畫迴圈
+  function animate(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    const container = document.getElementById('canvasContainer');
+    const rect = container.getBoundingClientRect();
+    const width = rect.width;
+    const height = rect.height;
+
+    ctx.clearRect(0, 0, width, height);
+
+    if (currentMode === 'simple') {
+      renderSimpleCanvas(width, height, dt);
+    } else {
+      renderCompoundCanvas(width, height, dt);
+    }
+
+    requestAnimationFrame(animate);
+  }
+
+  // 繪製模式一：單排齒輪列
+  function renderSimpleCanvas(width, height, dt) {
+    const radii = simpleGears.map(g => (g.teeth * MODULE) / 2);
+    let totalW = radii[0] + radii[radii.length - 1];
+    for (let i = 0; i < radii.length - 1; i++) {
+      totalW += radii[i] + radii[i + 1];
+    }
+
+    const maxR = Math.max(...radii);
+    const scaleX = (width - 70) / totalW;
+    const scaleY = (height - 95) / (maxR * 2);
+    const scale = Math.min(1.15, Math.max(0.4, Math.min(scaleX, scaleY)));
+
+    let curX = (width - totalW * scale) / 2 + radii[0] * scale;
+    const centerY = height / 2 - 8;
+
+    const visualSpeedFactor = 0.035;
+    const driverOmega = (simpleRpm * 2 * Math.PI / 60) * visualSpeedFactor;
+    const zDriver = simpleGears[driverIdx].teeth;
+
+    for (let i = 0; i < simpleGears.length; i++) {
+      if (i > 0) {
+        curX += (radii[i - 1] + radii[i]) * scale;
+      }
+
+      const dir = (Math.abs(i - driverIdx) % 2 === 0) ? 1 : -1;
+      const omega = driverOmega * (zDriver / simpleGears[i].teeth) * dir;
+
+      if (!isPaused) {
+        simpleGears[i].angle += omega * dt;
+        simpleGears[i].turns += Math.abs(omega * dt) / (Math.PI * 2);
+        const turnEl = document.getElementById(`simpleTurn_${i}`);
+        if (turnEl) turnEl.textContent = `${simpleGears[i].turns.toFixed(1)} 圈`;
+      }
+
+      const teethOffset = (i % 2 === 1) ? (Math.PI / simpleGears[i].teeth) : 0;
+      let fillColor = '#64748b'; // 惰輪
+      let roleLabel = '';
+      let labelColor = '#cbd5e1';
+
+      if (i === driverIdx) {
+        fillColor = '#ef4444';
+        roleLabel = '【主動輪】';
+        labelColor = '#fca5a5';
+      } else if (i === drivenIdx) {
+        fillColor = '#10b981';
+        roleLabel = '【被動輪】';
+        labelColor = '#6ee7b7';
+      }
+
+      ctx.save();
+      ctx.translate(curX, centerY);
+      ctx.scale(scale, scale);
+      const outerR = drawGear(0, 0, simpleGears[i].teeth, simpleGears[i].angle + teethOffset, fillColor, '#ffffff');
+      ctx.restore();
+
+      // 繪製文字標籤
+      ctx.save();
+      ctx.font = 'bold 12px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillText(`#${i + 1} (${simpleGears[i].teeth}齒)`, curX, centerY + outerR * scale + 18);
+
+      if (roleLabel) {
+        ctx.fillStyle = labelColor;
+        ctx.fillText(roleLabel, curX, centerY + outerR * scale + 34);
+      }
+      ctx.restore();
+    }
+  }
+
+  // 繪製模式二：複式齒輪組（正視圖 + 側視圖並排/上下雙視角同步）
+  function renderCompoundCanvas(width, height, dt) {
+    const z1 = compoundGears[0].teeth;
+    const z2 = compoundGears[1].teeth;
+    const z3 = compoundGears[2].teeth;
+    const z4 = compoundGears[3].teeth;
+
+    // 1. 更新所有齒輪角速度（#2 與 #3 裝在同一根中間軸上，角速度完全相等！）
+    const visualSpeedFactor = 0.035;
+    const omega1 = (compoundRpm * 2 * Math.PI / 60) * visualSpeedFactor; // 順時針 (+)
+    const omega2 = -omega1 * (z1 / z2); // 逆時針 (-)
+    const omega3 = omega2; // 同軸同步！
+    const omega4 = -omega3 * (z3 / z4); // 順時針 (+)
+
+    if (!isPaused) {
+      compoundGears[0].angle += omega1 * dt;
+      compoundGears[1].angle += omega2 * dt;
+      compoundGears[2].angle += omega3 * dt;
+
+      compoundGears[0].turns += Math.abs(omega1 * dt) / (Math.PI * 2);
+      compoundGears[1].turns += Math.abs(omega2 * dt) / (Math.PI * 2);
+      compoundGears[2].turns += Math.abs(omega3 * dt) / (Math.PI * 2);
+
+      if (compoundCount === 4) {
+        compoundGears[3].angle += omega4 * dt;
+        compoundGears[3].turns += Math.abs(omega4 * dt) / (Math.PI * 2);
+      }
+
+      for (let i = 0; i < compoundCount; i++) {
+        const turnEl = document.getElementById(`compTurn_${i}`);
+        if (turnEl) turnEl.textContent = `${compoundGears[i].turns.toFixed(1)} 圈`;
+      }
+    }
+
+    // 響應式分區：桌面版左右並排（左正視54% / 右側視46%），手機版上下分區
+    const isNarrow = width < 640;
+    const bottomReserved = 42; // 預留底部提示欄空間
+    const usableH = height - bottomReserved;
+
+    const frontBox = isNarrow
+      ? { x: 0, y: 0, w: width, h: usableH * 0.48 }
+      : { x: 0, y: 0, w: width * 0.54, h: usableH };
+
+    const sideBox = isNarrow
+      ? { x: 0, y: usableH * 0.48, w: width, h: usableH * 0.52 }
+      : { x: width * 0.54, y: 0, w: width * 0.46, h: usableH };
+
+    // 繪製分區分隔線與頂部視角標題徽章
+    ctx.save();
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    if (isNarrow) {
+      ctx.moveTo(12, sideBox.y);
+      ctx.lineTo(width - 12, sideBox.y);
+    } else {
+      ctx.moveTo(sideBox.x, 12);
+      ctx.lineTo(sideBox.x, usableH - 6);
+    }
+    ctx.stroke();
+
+    // 視角標題標籤
+    drawViewTitleBadge(frontBox.x + 12, frontBox.y + 12, '👁️ 正視圖：看齒數與咬合', '#3b82f6');
+    drawViewTitleBadge(sideBox.x + 12, sideBox.y + 12, '📐 側視圖：看前後重疊與同軸傳動', '#8b5cf6');
+    ctx.restore();
+
+    // ==================== 左/上區：正視圖（平面嚙合） ====================
+    renderCompoundFrontView(frontBox, z1, z2, z3, z4);
+
+    // ==================== 右/下區：側視圖（前後重疊立體層次） ====================
+    renderCompoundSideView(sideBox, z1, z2, z3, z4, omega1, omega2, omega3, omega4);
+  }
+
+  function drawViewTitleBadge(x, y, text, accentColor) {
+    ctx.save();
+    ctx.font = 'bold 11.5px "Noto Sans TC", sans-serif';
+    const textW = ctx.measureText(text).width;
+    const padX = 10;
+    const boxW = textW + padX * 2;
+    const boxH = 24;
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.beginPath();
+    ctx.roundRect(x, y, boxW, boxH, 6);
+    ctx.fill();
+
+    ctx.strokeStyle = accentColor;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, x + padX, y + boxH / 2 + 0.5);
+    ctx.restore();
+  }
+
+  // 模式二正視圖繪製
+  function renderCompoundFrontView(box, z1, z2, z3, z4) {
+    const r1 = (z1 * MODULE) / 2;
+    const r2 = (z2 * MODULE) / 2;
+    const r3 = (z3 * MODULE) / 2;
+    const r4 = (z4 * MODULE) / 2;
+
+    const distAB = r1 + r2;
+    const distBC = compoundCount === 4 ? (r3 + r4) : 0;
+    const leftEdge = r1;
+    const rightEdge = compoundCount === 4 ? r4 : Math.max(r2, r3);
+    const totalWidth = leftEdge + distAB + distBC + rightEdge;
+
+    const maxVerticalR = Math.max(r1, r2, r3, compoundCount === 4 ? r4 : 0);
+    const scaleX = (box.w - 44) / totalWidth;
+    const scaleY = (box.h - 92) / (maxVerticalR * 2);
+    const scale = Math.min(1.05, Math.max(0.35, Math.min(scaleX, scaleY)));
+
+    const startX = box.x + (box.w - totalWidth * scale) / 2 + leftEdge * scale;
+    const posAx = startX;
+    const posBx = posAx + distAB * scale;
+    const posCx = posBx + distBC * scale;
+    const centerY = box.y + box.h * 0.52;
+
+    const offset2 = Math.PI / z2;
+    const offset4 = Math.PI / z4;
+
+    // 軸心連線虛線
+    ctx.save();
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.35)';
+    ctx.setLineDash([4, 4]);
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(posAx, centerY);
+    ctx.lineTo(posBx, centerY);
+    if (compoundCount === 4) ctx.lineTo(posCx, centerY);
+    ctx.stroke();
+    ctx.restore();
+
+    // 繪製中間軸 B 上的同軸雙輪（#2 藍色 + #3 琥珀色）
+    const isGear2Larger = z2 >= z3;
+    const gear3Color = compoundCount === 3 ? '#10b981' : '#f59e0b';
+    ctx.save();
+    ctx.translate(posBx, centerY);
+    ctx.scale(scale, scale);
+
+    if (isGear2Larger) {
+      drawGear(0, 0, z2, compoundGears[1].angle + offset2, '#3b82f6', '#ffffff', 0.94, 0.55);
+      drawGear(0, 0, z3, compoundGears[2].angle, gear3Color, '#fef08a', 0.96, 0.42);
+    } else {
+      drawGear(0, 0, z3, compoundGears[2].angle, gear3Color, '#fef08a', 0.94, 0.55);
+      drawGear(0, 0, z2, compoundGears[1].angle + offset2, '#3b82f6', '#ffffff', 0.96, 0.42);
+    }
+
+    // 黃色同軸鎖定中心
+    ctx.beginPath();
+    ctx.arc(0, 0, 9, 0, Math.PI * 2);
+    ctx.fillStyle = '#facc15';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#0f172a';
+    ctx.stroke();
+    ctx.restore();
+
+    // 繪製 #1 主動輪（紅色）
+    ctx.save();
+    ctx.translate(posAx, centerY);
+    ctx.scale(scale, scale);
+    const outerR1 = drawGear(0, 0, z1, compoundGears[0].angle, '#ef4444', '#ffffff');
+    ctx.restore();
+
+    // 繪製 #4 最終被動輪（綠色）
+    let outerR4 = 0;
+    if (compoundCount === 4) {
+      ctx.save();
+      ctx.translate(posCx, centerY);
+      ctx.scale(scale, scale);
+      outerR4 = drawGear(0, 0, z4, compoundGears[3].angle + offset4, '#10b981', '#ffffff');
+      ctx.restore();
+    }
+
+    // 精簡標籤避免重疊
+    ctx.save();
+    ctx.font = 'bold 11px "Noto Sans TC", sans-serif';
+    ctx.textAlign = 'center';
+
+    ctx.fillStyle = '#fca5a5';
+    ctx.fillText(`#1 (${z1}齒)`, posAx, centerY + outerR1 * scale + 16);
+
+    const outerMaxB = Math.max(r2, r3) + MODULE * 0.85;
+    ctx.fillStyle = '#fde047';
+    ctx.fillText(`#2(${z2}齒) + #3(${z3}齒)`, posBx, centerY + outerMaxB * scale + 16);
+    ctx.font = '10px "Noto Sans TC", sans-serif';
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillText('（前後重疊同軸）', posBx, centerY + outerMaxB * scale + 29);
+
+    if (compoundCount === 4) {
+      ctx.font = 'bold 11px "Noto Sans TC", sans-serif';
+      ctx.fillStyle = '#6ee7b7';
+      ctx.fillText(`#4 (${z4}齒)`, posCx, centerY + outerR4 * scale + 16);
+    }
+    ctx.restore();
+  }
+
+  // 模式二側視圖繪製（呈現三根水平平行傳動軸、前排平面 #1-#2、同軸連桿、後排平面 #3-#4）
+  function renderCompoundSideView(box, z1, z2, z3, z4, omega1, omega2, omega3, omega4) {
+    const r1 = (z1 * MODULE) / 2;
+    const r2 = (z2 * MODULE) / 2;
+    const r3 = (z3 * MODULE) / 2;
+    const r4 = (z4 * MODULE) / 2;
+
+    const totalVerticalSpan = (r1 + r2) + (compoundCount === 4 ? (r3 + r4) : Math.max(r2, r3)) + r1 + (compoundCount === 4 ? r4 : Math.max(r2, r3));
+    const maxAvailH = box.h - 74;
+    const vScale = Math.min(0.88, Math.max(0.32, maxAvailH / totalVerticalSpan));
+
+    const sr1 = r1 * vScale;
+    const sr2 = r2 * vScale;
+    const sr3 = r3 * vScale;
+    const sr4 = r4 * vScale;
+
+    const groupH = sr1 + (sr1 + sr2) + (compoundCount === 4 ? (sr3 + sr4 + sr4) : Math.max(sr2, sr3));
+    const topMargin = box.y + 42 + Math.max(0, (maxAvailH - groupH) / 2);
+
+    const yAxis1 = topMargin + sr1;               // 上方：輸入軸 (#1)
+    const yAxis2 = yAxis1 + sr1 + sr2;            // 中間：同軸連桿 (#2 與 #3 共用此軸)
+    const yAxis3 = yAxis2 + sr3 + sr4;            // 下方：輸出軸 (#4)
+
+    const padX = Math.min(54, box.w * 0.14);
+    const leftWallX = box.x + padX;
+    const rightWallX = box.x + box.w - padX;
+    const innerSpan = rightWallX - leftWallX;
+
+    const xFrontPlane = leftWallX + innerSpan * 0.34; // 前排平面（第一級 #1 與 #2 咬合）
+    const xBackPlane = leftWallX + innerSpan * 0.68;  // 後排平面（第二級 #3 與 #4 咬合）
+    const gearThickness = Math.max(14, Math.min(22, innerSpan * 0.085));
+
+    ctx.save();
+
+    // 1. 繪製前後排平面區域底色提示與頂部標籤
+    ctx.fillStyle = 'rgba(59, 130, 246, 0.06)';
+    ctx.fillRect(xFrontPlane - gearThickness * 1.1, box.y + 40, gearThickness * 2.2, box.h - 48);
+
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.06)';
+    ctx.fillRect(xBackPlane - gearThickness * 1.1, box.y + 40, gearThickness * 2.2, box.h - 48);
+
+    ctx.font = 'bold 10.5px "Noto Sans TC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#93c5fd';
+    ctx.fillText('前排平面 (第一級)', xFrontPlane, box.y + 49);
+    ctx.fillStyle = '#fcd34d';
+    ctx.fillText('後排平面 (第二級)', xBackPlane, box.y + 49);
+
+    // 2. 繪製左右兩側機殼軸承支架牆
+    drawBearingWall(leftWallX, box.y + 42, box.h - 50);
+    drawBearingWall(rightWallX, box.y + 42, box.h - 50);
+
+    // 3. 繪製三根金屬傳動軸與軸承座
+    drawMetalShaft(leftWallX - 14, xFrontPlane + gearThickness * 0.7, yAxis1, 7, '#94a3b8');
+    drawBearingBlock(leftWallX, yAxis1);
+    ctx.fillStyle = '#fca5a5';
+    ctx.font = 'bold 10px "Noto Sans TC", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('馬達輸入 ➔', leftWallX + 8, yAxis1 - 11);
+
+    drawMetalShaft(leftWallX, rightWallX, yAxis2, 8, '#facc15', true);
+    drawBearingBlock(leftWallX, yAxis2);
+    drawBearingBlock(rightWallX, yAxis2);
+
+    if (compoundCount === 4) {
+      drawMetalShaft(xBackPlane - gearThickness * 0.7, rightWallX + 14, yAxis3, 7, '#94a3b8');
+      drawBearingBlock(rightWallX, yAxis3);
+      ctx.fillStyle = '#6ee7b7';
+      ctx.font = 'bold 10px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText('➔ 動力輸出', rightWallX - 8, yAxis3 - 11);
+    } else {
+      drawMetalShaft(xBackPlane, rightWallX + 16, yAxis2, 8, '#10b981', true);
+      ctx.fillStyle = '#6ee7b7';
+      ctx.font = 'bold 10px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText('➔ 同軸輸出', rightWallX - 8, yAxis2 - 13);
+    }
+
+    // 4. 繪製各個齒輪的側視立體輪廓與動態滾動齒紋
+    drawSideGearCylinder(
+      xFrontPlane, yAxis1, gearThickness, sr1, z1,
+      compoundGears[0].angle, omega1,
+      '#ef4444', '#b91c1c', '#fca5a5', `#1 (${z1}齒)`, 'left'
+    );
+
+    drawSideGearCylinder(
+      xFrontPlane, yAxis2, gearThickness, sr2, z2,
+      compoundGears[1].angle + Math.PI / z2, omega2,
+      '#3b82f6', '#1d4ed8', '#93c5fd', `#2 (${z2}齒)`, 'left'
+    );
+
+    drawMeshContactBadge(xFrontPlane, yAxis1 + sr1);
+
+    const g3Fill = compoundCount === 3 ? '#10b981' : '#f59e0b';
+    const g3Dark = compoundCount === 3 ? '#047857' : '#b45309';
+    const g3Text = compoundCount === 3 ? '#6ee7b7' : '#fde047';
+
+    drawSideGearCylinder(
+      xBackPlane, yAxis2, gearThickness, sr3, z3,
+      compoundGears[2].angle, omega3,
+      g3Fill, g3Dark, g3Text, `#3 (${z3}齒)`, 'right'
+    );
+
+    if (compoundCount === 4) {
+      drawSideGearCylinder(
+        xBackPlane, yAxis3, gearThickness, sr4, z4,
+        compoundGears[3].angle + Math.PI / z4, omega4,
+        '#10b981', '#047857', '#6ee7b7', `#4 (${z4}齒)`, 'right'
+      );
+      drawMeshContactBadge(xBackPlane, yAxis2 + sr3);
+    }
+
+    // 5. 繪製中間「同軸同步旋轉」連接標示牌
+    const midShaftX = (xFrontPlane + xBackPlane) / 2;
+    ctx.save();
+    const tagText = '同軸同步旋轉';
+    ctx.font = 'bold 10px "Noto Sans TC", sans-serif';
+    const tw = ctx.measureText(tagText).width + 12;
+    const tagY = yAxis2 - 19;
+
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.92)';
+    ctx.beginPath();
+    ctx.roundRect(midShaftX - tw / 2, tagY, tw, 16, 4);
+    ctx.fill();
+
+    ctx.fillStyle = '#0f172a';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(tagText, midShaftX, tagY + 8.5);
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  function drawBearingWall(x, topY, h) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(51, 65, 85, 0.65)';
+    ctx.fillRect(x - 3, topY, 6, h);
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x - 3, topY, 6, h);
+    ctx.restore();
+  }
+
+  function drawMetalShaft(x1, x2, y, thickness, color, isCoaxial = false) {
+    ctx.save();
+    const grad = ctx.createLinearGradient(0, y - thickness / 2, 0, y + thickness / 2);
+    if (isCoaxial) {
+      grad.addColorStop(0, '#fef08a');
+      grad.addColorStop(0.5, color);
+      grad.addColorStop(1, '#a16207');
+    } else {
+      grad.addColorStop(0, '#e2e8f0');
+      grad.addColorStop(0.5, color);
+      grad.addColorStop(1, '#334155');
+    }
+    ctx.fillStyle = grad;
+    ctx.fillRect(x1, y - thickness / 2, x2 - x1, thickness);
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.6)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x1, y - thickness / 2, x2 - x1, thickness);
+    ctx.restore();
+  }
+
+  function drawBearingBlock(x, y) {
+    ctx.save();
+    ctx.fillStyle = '#475569';
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(x - 6, y - 9, 12, 18, 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawMeshContactBadge(x, y) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#facc15';
+    ctx.fill();
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawSideGearCylinder(cx, cy, thickness, radius, teeth, angle, omega, mainColor, darkColor, labelColor, labelText, labelSide) {
+    const outerR = radius + MODULE * 0.45;
+    const x = cx - thickness / 2;
+    const y = cy - outerR;
+    const h = outerR * 2;
+
+    ctx.save();
+
+    const bodyGrad = ctx.createLinearGradient(0, y, 0, y + h);
+    bodyGrad.addColorStop(0, darkColor);
+    bodyGrad.addColorStop(0.25, mainColor);
+    bodyGrad.addColorStop(0.5, mainColor);
+    bodyGrad.addColorStop(0.75, mainColor);
+    bodyGrad.addColorStop(1, darkColor);
+
+    ctx.fillStyle = bodyGrad;
+    ctx.beginPath();
+    ctx.roundRect(x, y, thickness, h, 3);
+    ctx.fill();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(x, y, thickness, h, 3);
+    ctx.clip();
+
+    const step = (Math.PI * 2) / teeth;
+    for (let i = 0; i < teeth; i++) {
+      let theta = (angle + i * step) % (Math.PI * 2);
+      if (theta > Math.PI) theta -= Math.PI * 2;
+      if (theta < -Math.PI) theta += Math.PI * 2;
+
+      if (Math.abs(theta) < Math.PI / 2) {
+        const projY = cy + Math.sin(theta) * outerR;
+        const depthFactor = Math.cos(theta);
+        const toothBandH = Math.max(1.6, (outerR * step * 0.46) * depthFactor);
+
+        ctx.fillStyle = `rgba(255, 255, 255, ${0.15 + 0.35 * depthFactor})`;
+        ctx.fillRect(x + 1, projY - toothBandH / 2, thickness - 2, toothBandH);
+
+        ctx.fillStyle = `rgba(15, 23, 42, ${0.25 + 0.35 * depthFactor})`;
+        ctx.fillRect(x + 1, projY + toothBandH / 2, thickness - 2, 1.3);
+      }
+    }
+
+    let refTheta = angle % (Math.PI * 2);
+    if (refTheta > Math.PI) refTheta -= Math.PI * 2;
+    if (refTheta < -Math.PI) refTheta += Math.PI * 2;
+    if (Math.abs(refTheta) < Math.PI / 2) {
+      const refY = cy + Math.sin(refTheta) * outerR;
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(x, refY - 2, thickness, 4);
+    }
+
+    ctx.restore();
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(x, y, thickness, h, 3);
+    ctx.stroke();
+
+    const movingDown = omega > 0;
+    const arrowX = labelSide === 'left' ? x - 8 : x + thickness + 8;
+    ctx.strokeStyle = '#facc15';
+    ctx.fillStyle = '#facc15';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(arrowX, cy - 8);
+    ctx.lineTo(arrowX, cy + 8);
+    ctx.stroke();
+
+    ctx.beginPath();
+    if (movingDown) {
+      ctx.moveTo(arrowX, cy + 10);
+      ctx.lineTo(arrowX - 3.5, cy + 5);
+      ctx.lineTo(arrowX + 3.5, cy + 5);
+    } else {
+      ctx.moveTo(arrowX, cy - 10);
+      ctx.lineTo(arrowX - 3.5, cy - 5);
+      ctx.lineTo(arrowX + 3.5, cy - 5);
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.font = 'bold 10.5px "Noto Sans TC", sans-serif';
+    ctx.fillStyle = labelColor;
+    ctx.textBaseline = 'middle';
+    if (labelSide === 'left') {
+      ctx.textAlign = 'right';
+      ctx.fillText(labelText, arrowX - 6, cy);
+    } else {
+      ctx.textAlign = 'left';
+      ctx.fillText(labelText, arrowX + 6, cy);
+    }
+
+    ctx.restore();
+  }
+
+  // 啟動模擬器
+  init();
+</script>
+</body>
+</html>

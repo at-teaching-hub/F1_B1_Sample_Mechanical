@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>單側 X 型交叉連桿四足機械人模擬器</title>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --border: #cbd5e1;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Microsoft JhengHei", sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 8px 12px;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      padding: 0 4px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 1.12rem;
+      color: #0f172a;
+    }
+    .header-meta {
+      font-size: 0.8rem;
+      color: #475569;
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      font-weight: 500;
+    }
+    .workspace {
+      display: grid;
+      grid-template-columns: 1fr 345px;
+      gap: 12px;
+      flex: 1;
+      min-height: 0;
+    }
+    .left-area {
+      display: grid;
+      grid-template-rows: 1.55fr 0.92fr;
+      gap: 8px;
+      min-height: 0;
+    }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.04);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .sim-wrapper {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    canvas#simCanvas {
+      width: 100%;
+      height: 100%;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      background: #ffffff;
+      display: block;
+    }
+    .sim-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.76rem;
+      color: #475569;
+      margin-top: 5px;
+      padding-top: 4px;
+      border-top: 1px solid #f1f5f9;
+    }
+    .legend {
+      display: flex;
+      gap: 12px;
+    }
+    .legend span {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .parts-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      flex: 1;
+      min-height: 0;
+    }
+    .part-card {
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      background: #f8fafc;
+      padding: 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 0;
+    }
+    .part-title {
+      font-size: 0.75rem;
+      font-weight: bold;
+      color: #334155;
+      margin-bottom: 2px;
+      white-space: nowrap;
+    }
+    .part-canvas {
+      width: 100%;
+      height: 100%;
+      flex: 1;
+      min-height: 0;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 4px;
+      display: block;
+    }
+    /* 右側控制面板：加寬各調校桿間距，均勻鋪滿高度 */
+    .controls {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.04);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 0;
+    }
+    .ctrl-section {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .sec-title {
+      font-size: 0.8rem;
+      font-weight: bold;
+      color: #1e293b;
+      background: #f1f5f9;
+      padding: 4px 8px;
+      border-left: 3px solid var(--primary);
+      border-radius: 4px;
+      margin-bottom: 2px;
+    }
+    .ctrl-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .ctrl-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #475569;
+    }
+    .ctrl-label small {
+      font-weight: normal;
+      color: #94a3b8;
+      font-size: 0.72rem;
+    }
+    .ctrl-input {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    input[type="range"] {
+      flex: 1;
+      height: 6px;
+      cursor: pointer;
+      margin: 0;
+    }
+    input[type="number"] {
+      width: 52px;
+      padding: 2px 4px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      text-align: center;
+      font-weight: bold;
+      font-size: 0.78rem;
+    }
+    .opt-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #334155;
+      padding: 2px 0;
+    }
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 4px;
+    }
+    button {
+      flex: 1;
+      padding: 8px;
+      border: none;
+      border-radius: 6px;
+      font-weight: bold;
+      cursor: pointer;
+      font-size: 0.84rem;
+      transition: background 0.15s;
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-reset {
+      background: #e2e8f0;
+      color: #334155;
+    }
+    .btn-reset:hover { background: #cbd5e1; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>單側 X 型交叉連桿四足機械人模擬器</h1>
+    <div class="header-meta">
+      <span id="metricsText">前腳擺幅: -- | 後腳擺幅: --</span>
+      <span id="angleText">曲軸角度: 0°</span>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <!-- 左側主區域：上方組合模擬（放大約30%），下方 5 件獨立零件（外邊尺寸標示） -->
+    <div class="left-area">
+      <div class="panel">
+        <div class="sim-wrapper">
+          <canvas id="simCanvas" width="900" height="440"></canvas>
+        </div>
+        <div class="sim-footer">
+          <div class="legend">
+            <span><i class="dot" style="background:#dc2626;"></i> 紅連桿 (後腳上底 ↔ 前腳曲軸)</span>
+            <span><i class="dot" style="background:#2563eb;"></i> 藍連桿 (後腳同心支點 ↔ 前腳上底)</span>
+            <span><i class="dot" style="background:#6b211a;"></i> 單側前/後腳</span>
+            <span><i class="dot" style="background:#eab308;"></i> 足端軌跡</span>
+          </div>
+          <span>單位：mm / 度(°)</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="parts-grid">
+          <div class="part-card">
+            <div class="part-title">後腳</div>
+            <canvas id="partBackFoot" class="part-canvas" width="210" height="210"></canvas>
+          </div>
+          <div class="part-card">
+            <div class="part-title">前腳</div>
+            <canvas id="partFrontFoot" class="part-canvas" width="210" height="210"></canvas>
+          </div>
+          <div class="part-card">
+            <div class="part-title">紅色連桿</div>
+            <canvas id="partRedLink" class="part-canvas" width="210" height="210"></canvas>
+          </div>
+          <div class="part-card">
+            <div class="part-title">藍色連桿</div>
+            <canvas id="partBlueLink" class="part-canvas" width="210" height="210"></canvas>
+          </div>
+          <div class="part-card">
+            <div class="part-title">底板</div>
+            <canvas id="partBasePlate" class="part-canvas" width="210" height="210"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右側控制面板（加寬調校桿間距） -->
+    <div class="controls">
+      <div class="ctrl-section">
+        <div class="sec-title">1. 連桿與底板尺寸 (mm)</div>
+
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span>底板長 / 機架 (Frame)</span><small>110~150mm</small></div>
+          <div class="ctrl-input">
+            <input type="range" id="frameRange" min="110" max="150" value="130">
+            <input type="number" id="frameNum" min="110" max="150" value="130">
+          </div>
+        </div>
+
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span>底板濶 (Base Width)</span><small>60~90mm</small></div>
+          <div class="ctrl-input">
+            <input type="range" id="baseWidthRange" min="60" max="90" value="75">
+            <input type="number" id="baseWidthNum" min="60" max="90" value="75">
+          </div>
+        </div>
+
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span>連桿 / 搖桿 (Rocker)</span><small>110~150mm</small></div>
+          <div class="ctrl-input">
+            <input type="range" id="rockerRange" min="110" max="150" value="130">
+            <input type="number" id="rockerNum" min="110" max="150" value="130">
+          </div>
+        </div>
+
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span>曲軸 (Crank)</span><small>4~22mm</small></div>
+          <div class="ctrl-input">
+            <input type="range" id="crankRange" min="4" max="22" value="9">
+            <input type="number" id="crankNum" min="4" max="22" value="9">
+          </div>
+        </div>
+
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span>浮桿 (Coupler)</span><small>20~48mm</small></div>
+          <div class="ctrl-input">
+            <input type="range" id="couplerRange" min="20" max="48" value="32">
+            <input type="number" id="couplerNum" min="20" max="48" value="32">
+          </div>
+        </div>
+      </div>
+
+      <div class="ctrl-section">
+        <div class="sec-title">2. 腳部尺寸與形狀</div>
+
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span>腳長 / 高度 (Foot Length)</span><small>60~100mm</small></div>
+          <div class="ctrl-input">
+            <input type="range" id="footLenRange" min="60" max="100" value="75">
+            <input type="number" id="footLenNum" min="60" max="100" value="75">
+          </div>
+        </div>
+
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span>腳上底濶度 (Top Width)</span><small>20~50mm</small></div>
+          <div class="ctrl-input">
+            <input type="range" id="topWidthRange" min="20" max="50" value="24">
+            <input type="number" id="topWidthNum" min="20" max="50" value="24">
+          </div>
+        </div>
+
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span>腳下底濶度 (Bottom Width)</span><small>20~50mm</small></div>
+          <div class="ctrl-input">
+            <input type="range" id="bottomWidthRange" min="20" max="50" value="46">
+            <input type="number" id="bottomWidthNum" min="20" max="50" value="46">
+          </div>
+        </div>
+
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span>腳部角度 (Foot Angle)</span><small>-35°~35°</small></div>
+          <div class="ctrl-input">
+            <input type="range" id="footAngleRange" min="-35" max="35" value="0">
+            <input type="number" id="footAngleNum" min="-35" max="35" value="0">
+          </div>
+        </div>
+
+        <div class="ctrl-row">
+          <div class="ctrl-label"><span>腳底弧度 (Bottom Arc)</span><small>0~25mm</small></div>
+          <div class="ctrl-input">
+            <input type="range" id="footArcRange" min="0" max="25" value="12">
+            <input type="number" id="footArcNum" min="0" max="25" value="12">
+          </div>
+        </div>
+      </div>
+
+      <div class="ctrl-section">
+        <div class="sec-title">3. 顯示與模擬控制</div>
+        <div class="opt-row">
+          <label style="cursor:pointer; display:flex; align-items:center; gap:6px;">
+            <input type="checkbox" id="showLabelsCheck" checked> 顯示外部尺寸標註
+          </label>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <span>速度</span>
+            <input type="range" id="speedRange" min="0.5" max="4" step="0.5" value="2" style="width:75px;">
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn-primary" id="playPauseBtn">暫停</button>
+          <button class="btn-reset" id="resetBtn">重置預設</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('simCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const limits = {
+      frame: { min: 110, max: 150, def: 130 },
+      baseWidth: { min: 60, max: 90, def: 75 },
+      rocker: { min: 110, max: 150, def: 130 },
+      crank: { min: 4, max: 22, def: 9 },
+      coupler: { min: 20, max: 48, def: 32 },
+      footLen: { min: 60, max: 100, def: 75 },
+      topWidth: { min: 20, max: 50, def: 24 },
+      bottomWidth: { min: 20, max: 50, def: 46 },
+      footAngle: { min: -35, max: 35, def: 0 },
+      footArc: { min: 0, max: 25, def: 12 }
+    };
+
+    let state = {
+      frame: 130,
+      baseWidth: 75,
+      rocker: 130,
+      crank: 9,
+      coupler: 32,
+      footLen: 75,
+      topWidth: 24,
+      bottomWidth: 46,
+      footAngle: 0,
+      footArc: 12,
+      speed: 2,
+      showLabels: true
+    };
+
+    let theta = 0.4;
+    let isPlaying = true;
+    // 主模擬畫布比例放大約 30%（原 2.05 -> 2.65）
+    const SCALE = 2.65;
+
+    function clampVal(key, val) {
+      if (!limits[key]) return val;
+      return Math.max(limits[key].min, Math.min(limits[key].max, val));
+    }
+
+    function updateAllViews() {
+      drawIndependentParts();
+      draw();
+    }
+
+    Object.keys(limits).forEach(key => {
+      const range = document.getElementById(key + 'Range');
+      const num = document.getElementById(key + 'Num');
+      range.addEventListener('input', () => {
+        state[key] = parseFloat(range.value);
+        num.value = state[key];
+        updateAllViews();
+      });
+      num.addEventListener('change', () => {
+        let val = parseFloat(num.value);
+        if (isNaN(val)) val = limits[key].def;
+        val = clampVal(key, val);
+        state[key] = val;
+        range.value = val;
+        num.value = val;
+        updateAllViews();
+      });
+    });
+
+    document.getElementById('showLabelsCheck').addEventListener('change', (e) => {
+      state.showLabels = e.target.checked;
+      draw();
+    });
+
+    document.getElementById('speedRange').addEventListener('input', (e) => {
+      state.speed = parseFloat(e.target.value);
+    });
+
+    document.getElementById('playPauseBtn').addEventListener('click', (e) => {
+      isPlaying = !isPlaying;
+      e.target.textContent = isPlaying ? '暫停' : '繼續';
+      if (isPlaying) loop();
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      Object.keys(limits).forEach(key => {
+        state[key] = limits[key].def;
+        document.getElementById(key + 'Range').value = limits[key].def;
+        document.getElementById(key + 'Num').value = limits[key].def;
+      });
+      state.speed = 2;
+      state.showLabels = true;
+      document.getElementById('speedRange').value = 2;
+      document.getElementById('showLabelsCheck').checked = true;
+      updateAllViews();
+    });
+
+    function solveCircleIntersectionUpperSafe(C1, r1, C2, r2) {
+      const dx = C2.x - C1.x;
+      const dy = C2.y - C1.y;
+      let d = Math.hypot(dx, dy);
+      if (d < 0.001) d = 0.001;
+
+      const maxD = r1 + r2 - 0.01;
+      const minD = Math.abs(r1 - r2) + 0.01;
+      const effectiveD = Math.max(minD, Math.min(maxD, d));
+
+      const a = (r1 * r1 - r2 * r2 + effectiveD * effectiveD) / (2 * effectiveD);
+      const h = Math.sqrt(Math.max(0, r1 * r1 - a * a));
+
+      const ux = dx / d;
+      const uy = dy / d;
+
+      const x2 = C1.x + a * ux;
+      const y2 = C1.y + a * uy;
+
+      const pt1 = { x: x2 + h * uy, y: y2 - h * ux };
+      const pt2 = { x: x2 - h * uy, y: y2 + h * ux };
+
+      return pt1.y < pt2.y ? pt1 : pt2;
+    }
+
+    function buildFootGeometry(T, M, side) {
+      const baseDownAngle = Math.atan2(M.y - T.y, M.x - T.x);
+      const radOffset = (state.footAngle * Math.PI) / 180;
+      const axisAngle = baseDownAngle + (side === 1 ? -radOffset : radOffset);
+
+      const ux = Math.cos(axisAngle);
+      const uy = Math.sin(axisAngle);
+      const nx = -uy * side;
+      const ny = ux * side;
+
+      const halfTop = state.topWidth / 2;
+      const halfBot = state.bottomWidth / 2;
+
+      const topOuter = { x: T.x + nx * halfTop, y: T.y + ny * halfTop };
+      const topInner = { x: T.x - nx * halfTop, y: T.y - ny * halfTop };
+      const botCenter = { x: T.x + ux * state.footLen, y: T.y + uy * state.footLen };
+      const botOuter = { x: botCenter.x + nx * halfBot, y: botCenter.y + ny * halfBot };
+      const botInner = { x: botCenter.x - nx * halfBot, y: botCenter.y - ny * halfBot };
+
+      const arcCtrl = {
+        x: botCenter.x + ux * (state.footArc * 2),
+        y: botCenter.y + uy * (state.footArc * 2)
+      };
+
+      const starPoint = {
+        x: botCenter.x + ux * (state.footArc * 0.85) - nx * (halfBot * 0.35),
+        y: botCenter.y + uy * (state.footArc * 0.85) - ny * (halfBot * 0.35)
+      };
+
+      return {
+        T, M, topOuter, topInner, botCenter, botOuter, botInner, arcCtrl, starPoint
+      };
+    }
+
+    function toCanvas(pt, centerX, centerY) {
+      return {
+        x: centerX + pt.x * SCALE,
+        y: centerY + pt.y * SCALE
+      };
+    }
+
+    function drawBar(targetCtx, p1, p2, color, width = 17) {
+      const angle = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+      const len = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+
+      targetCtx.save();
+      targetCtx.translate(p1.x, p1.y);
+      targetCtx.rotate(angle);
+
+      targetCtx.fillStyle = color;
+      targetCtx.strokeStyle = 'rgba(0,0,0,0.25)';
+      targetCtx.lineWidth = 1.2;
+      targetCtx.beginPath();
+      targetCtx.roundRect(-width / 2, -width / 2, len + width, width, 5);
+      targetCtx.fill();
+      targetCtx.stroke();
+
+      targetCtx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+      const step = 22;
+      const count = Math.floor(len / step);
+      for (let i = 1; i < count; i++) {
+        targetCtx.beginPath();
+        targetCtx.arc(i * step, 0, 2.8, 0, Math.PI * 2);
+        targetCtx.fill();
+      }
+      targetCtx.restore();
+    }
+
+    function drawFoot(targetCtx, geom, centerX, centerY, scaleVal = SCALE, showStar = true) {
+      const mapPt = (pt) => ({
+        x: centerX + pt.x * scaleVal,
+        y: centerY + pt.y * scaleVal
+      });
+
+      const tOut = mapPt(geom.topOuter);
+      const tIn = mapPt(geom.topInner);
+      const bOut = mapPt(geom.botOuter);
+      const bIn = mapPt(geom.botInner);
+      const ctrl = mapPt(geom.arcCtrl);
+      const star = mapPt(geom.starPoint);
+      const cT = mapPt(geom.T);
+      const cM = mapPt(geom.M);
+
+      targetCtx.save();
+      targetCtx.fillStyle = 'rgba(104, 42, 30, 0.92)';
+      targetCtx.strokeStyle = '#3f160e';
+      targetCtx.lineWidth = 2;
+
+      targetCtx.beginPath();
+      targetCtx.moveTo(tOut.x, tOut.y);
+      targetCtx.lineTo(bOut.x, bOut.y);
+      targetCtx.quadraticCurveTo(ctrl.x, ctrl.y, bIn.x, bIn.y);
+      targetCtx.lineTo(tIn.x, tIn.y);
+      targetCtx.closePath();
+      targetCtx.fill();
+      targetCtx.stroke();
+
+      targetCtx.setLineDash([4, 3]);
+      targetCtx.strokeStyle = 'rgba(255,255,255,0.55)';
+      targetCtx.lineWidth = 1.2;
+      targetCtx.beginPath();
+      targetCtx.moveTo(cT.x, cT.y);
+      targetCtx.lineTo(cM.x, cM.y);
+      targetCtx.stroke();
+      targetCtx.setLineDash([]);
+
+      if (showStar) {
+        drawStar(targetCtx, star.x, star.y, 5, 7.5, 3.5);
+      }
+      targetCtx.restore();
+    }
+
+    function drawStar(targetCtx, cx, cy, spikes, outerRadius, innerRadius) {
+      let rot = (Math.PI / 2) * 3;
+      let step = Math.PI / spikes;
+
+      targetCtx.beginPath();
+      targetCtx.moveTo(cx, cy - outerRadius);
+      for (let i = 0; i < spikes; i++) {
+        targetCtx.lineTo(cx + Math.cos(rot) * outerRadius, cy + Math.sin(rot) * outerRadius);
+        rot += step;
+        targetCtx.lineTo(cx + Math.cos(rot) * innerRadius, cy + Math.sin(rot) * innerRadius);
+        rot += step;
+      }
+      targetCtx.closePath();
+      targetCtx.fillStyle = '#facc15';
+      targetCtx.fill();
+      targetCtx.strokeStyle = '#ca8a04';
+      targetCtx.lineWidth = 1;
+      targetCtx.stroke();
+    }
+
+    function drawPin(targetCtx, p, radius = 5, fill = '#f8fafc') {
+      targetCtx.beginPath();
+      targetCtx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+      targetCtx.fillStyle = fill;
+      targetCtx.fill();
+      targetCtx.strokeStyle = '#1e293b';
+      targetCtx.lineWidth = 1.5;
+      targetCtx.stroke();
+    }
+
+    /**
+     * 繪製位於圖像外邊的工程尺寸標註線
+     */
+    function drawDimension(targetCtx, p1, p2, offset, text, color = '#15803d', fontSize = 12) {
+      const dx = p2.x - p1.x;
+      const dy = p2.y - p1.y;
+      const len = Math.hypot(dx, dy);
+      if (len < 1) return;
+
+      const ux = dx / len;
+      const uy = dy / len;
+      const nx = -uy;
+      const ny = ux;
+
+      const s1 = { x: p1.x + nx * offset, y: p1.y + ny * offset };
+      const s2 = { x: p2.x + nx * offset, y: p2.y + ny * offset };
+
+      targetCtx.save();
+      targetCtx.strokeStyle = color;
+      targetCtx.fillStyle = color;
+      targetCtx.lineWidth = 1.2;
+
+      // 延伸引線（由零件端點拉出至圖外標註線）
+      targetCtx.beginPath();
+      targetCtx.moveTo(p1.x, p1.y);
+      targetCtx.lineTo(s1.x + nx * (offset > 0 ? 4 : -4), s1.y + ny * (offset > 0 ? 4 : -4));
+      targetCtx.moveTo(p2.x, p2.y);
+      targetCtx.lineTo(s2.x + nx * (offset > 0 ? 4 : -4), s2.y + ny * (offset > 0 ? 4 : -4));
+      targetCtx.stroke();
+
+      // 尺寸主線
+      targetCtx.beginPath();
+      targetCtx.moveTo(s1.x, s1.y);
+      targetCtx.lineTo(s2.x, s2.y);
+      targetCtx.stroke();
+
+      [s1, s2].forEach(pt => {
+        targetCtx.beginPath();
+        targetCtx.arc(pt.x, pt.y, 2.3, 0, Math.PI * 2);
+        targetCtx.fill();
+      });
+
+      const midX = (s1.x + s2.x) / 2;
+      const midY = (s1.y + s2.y) / 2;
+      targetCtx.font = `bold ${fontSize}px "Microsoft JhengHei", sans-serif`;
+      const metrics = targetCtx.measureText(text);
+      const pad = 3;
+
+      targetCtx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+      targetCtx.fillRect(midX - metrics.width / 2 - pad, midY - fontSize / 2 - pad, metrics.width + pad * 2, fontSize + pad * 2);
+
+      targetCtx.fillStyle = color;
+      targetCtx.textAlign = 'center';
+      targetCtx.textBaseline = 'middle';
+      targetCtx.fillText(text, midX, midY);
+      targetCtx.restore();
+    }
+
+    /**
+     * 下方 5 件獨立零件：圖像放大約 30%，且所有尺寸標註全部移至零件圖像外邊
+     */
+    function drawIndependentParts() {
+      // 1 & 2. 後腳 與 前腳
+      ['partBackFoot', 'partFrontFoot'].forEach((id, idx) => {
+        const c = document.getElementById(id);
+        const pCtx = c.getContext('2d');
+        pCtx.clearRect(0, 0, c.width, c.height);
+
+        const side = idx === 0 ? -1 : 1;
+        // 放大比例（原 1.15 -> 1.48，放大約 30%）
+        const pScale = 1.48;
+        const T = { x: 0, y: -state.footLen * 0.45 };
+        const M = { x: 0, y: T.y + state.coupler };
+        const geom = buildFootGeometry(T, M, side);
+
+        const cx = c.width / 2;
+        const cy = c.height / 2 + 2;
+
+        drawFoot(pCtx, geom, cx, cy, pScale, false);
+
+        const mapPt = (pt) => ({ x: cx + pt.x * pScale, y: cy + pt.y * pScale });
+        const cT = mapPt(geom.T);
+        const cM = mapPt(geom.M);
+        const cBot = mapPt(geom.botCenter);
+        const cTOut = mapPt(geom.topOuter);
+        const cTIn = mapPt(geom.topInner);
+        const cBOut = mapPt(geom.botOuter);
+        const cBIn = mapPt(geom.botInner);
+
+        drawPin(pCtx, cT, 3.5, '#ffffff');
+        drawPin(pCtx, cM, 4, '#cbd5e1');
+
+        // 所有標註拉至腳部外邊（外側與內側空白處、上底上方、下底下方）
+        const halfBotPx = (state.bottomWidth / 2) * pScale;
+        const outOffset = halfBotPx + 18;
+        const sideDir = side === 1 ? -1 : 1;
+
+        drawDimension(pCtx, cT, cBot, sideDir * outOffset, `長${state.footLen}`, '#15803d', 10.5);
+        drawDimension(pCtx, cT, cM, -sideDir * (outOffset - 4), `浮${state.coupler}`, '#0284c7', 10.5);
+        drawDimension(pCtx, cTIn, cTOut, -15 * side, `上${state.topWidth}`, '#475569', 10);
+        drawDimension(pCtx, cBIn, cBOut, (16 + state.footArc * pScale) * side, `下${state.bottomWidth}`, '#475569', 10);
+
+        pCtx.fillStyle = '#475569';
+        pCtx.font = '10px "Microsoft JhengHei", sans-serif';
+        pCtx.textAlign = 'center';
+        pCtx.fillText(`偏角${state.footAngle}° / 弧${state.footArc}mm`, c.width / 2, c.height - 6);
+      });
+
+      // 3 & 4. 紅色連桿 與 藍色連桿（圖像放大約 30%，尺寸標註於連桿上方外邊）
+      [
+        { id: 'partRedLink', color: 'rgba(220, 38, 38, 0.9)', note: '後腳上底 ↔ 前腳曲軸' },
+        { id: 'partBlueLink', color: 'rgba(37, 99, 235, 0.9)', note: '後腳同心支點 ↔ 前腳上底' }
+      ].forEach(item => {
+        const c = document.getElementById(item.id);
+        const pCtx = c.getContext('2d');
+        pCtx.clearRect(0, 0, c.width, c.height);
+
+        const barLenPx = state.rocker * 1.1;
+        const p1 = { x: (c.width - barLenPx) / 2, y: c.height / 2 + 12 };
+        const p2 = { x: (c.width + barLenPx) / 2, y: c.height / 2 + 12 };
+
+        drawBar(pCtx, p1, p2, item.color, 16);
+        drawPin(pCtx, p1, 4, '#ffffff');
+        drawPin(pCtx, p2, 4, '#ffffff');
+
+        // 尺寸線拉至連桿外邊上方
+        drawDimension(pCtx, p1, p2, -32, `搖桿 ${state.rocker}mm`, '#1e293b', 11);
+
+        pCtx.fillStyle = '#475569';
+        pCtx.font = '10px "Microsoft JhengHei", sans-serif';
+        pCtx.textAlign = 'center';
+        pCtx.fillText(item.note, c.width / 2, c.height - 10);
+      });
+
+      // 5. 底板（圖像放大約 30%，長、濶尺寸標註於底板外邊）
+      {
+        const c = document.getElementById('partBasePlate');
+        const pCtx = c.getContext('2d');
+        pCtx.clearRect(0, 0, c.width, c.height);
+
+        const wPx = state.frame * 1.02;
+        const hPx = state.baseWidth * 1.02;
+        const cx = c.width / 2 - 14;
+        const cy = c.height / 2 - 8;
+
+        const leftX = cx - wPx / 2;
+        const rightX = cx + wPx / 2;
+        const topY = cy - hPx / 2;
+        const botY = cy + hPx / 2;
+
+        pCtx.fillStyle = '#15803d';
+        pCtx.strokeStyle = '#14532d';
+        pCtx.lineWidth = 1.6;
+        pCtx.beginPath();
+        pCtx.roundRect(leftX, topY, wPx, hPx, 5);
+        pCtx.fill();
+        pCtx.stroke();
+
+        const pinL = { x: leftX + 14, y: cy };
+        const pinR = { x: rightX - 14, y: cy };
+        drawPin(pCtx, pinL, 4.5, '#cbd5e1');
+        drawPin(pCtx, pinR, 4.5, '#facc15');
+
+        // 尺寸標註於底板外邊（下方與右側外邊）
+        drawDimension(pCtx, { x: leftX, y: botY }, { x: rightX, y: botY }, 20, `長 ${state.frame}mm`, '#15803d', 10.5);
+        drawDimension(pCtx, { x: rightX, y: topY }, { x: rightX, y: botY }, 24, `濶${state.baseWidth}`, '#0284c7', 10.5);
+
+        pCtx.fillStyle = '#475569';
+        pCtx.font = '10px "Microsoft JhengHei", sans-serif';
+        pCtx.textAlign = 'center';
+        pCtx.fillText(`曲軸半徑: ${state.crank}mm`, c.width / 2, c.height - 6);
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const centerX = canvas.width / 2;
+      const centerY = canvas.height / 2 - 14;
+
+      const halfFrame = state.frame / 2;
+      const O_left = { x: -halfFrame, y: 0 };   // 後腳（左腳）中心支點，兼藍色連桿左端同心支點
+      const O_right = { x: halfFrame, y: 0 };   // 前腳（右腳）中心支點，兼右側馬達曲軸中心
+
+      function computeStep(angle) {
+        const Crank_right = {
+          x: O_right.x + state.crank * Math.cos(angle),
+          y: O_right.y + state.crank * Math.sin(angle)
+        };
+        const T_left = solveCircleIntersectionUpperSafe(O_left, state.coupler, Crank_right, state.rocker);
+
+        const mirrorAngle = Math.PI - angle;
+        const virtualTarget = {
+          x: O_left.x + state.crank * Math.cos(mirrorAngle),
+          y: O_left.y + state.crank * Math.sin(mirrorAngle)
+        };
+        const T_right = solveCircleIntersectionUpperSafe(O_right, state.coupler, virtualTarget, state.rocker);
+
+        const footLeft = buildFootGeometry(T_left, O_left, -1);
+        const footRight = buildFootGeometry(T_right, O_right, 1);
+
+        return { Crank_right, T_left, T_right, footLeft, footRight };
+      }
+
+      const leftPath = [];
+      const rightPath = [];
+      let lMinX = Infinity, lMaxX = -Infinity;
+      let rMinX = Infinity, rMaxX = -Infinity;
+
+      for (let a = 0; a <= Math.PI * 2 + 0.05; a += 0.08) {
+        const res = computeStep(a);
+        leftPath.push(res.footLeft.starPoint);
+        rightPath.push(res.footRight.starPoint);
+
+        lMinX = Math.min(lMinX, res.footLeft.starPoint.x);
+        lMaxX = Math.max(lMaxX, res.footLeft.starPoint.x);
+        rMinX = Math.min(rMinX, res.footRight.starPoint.x);
+        rMaxX = Math.max(rMaxX, res.footRight.starPoint.x);
+      }
+
+      const lStride = (lMaxX - lMinX).toFixed(1);
+      const rStride = (rMaxX - rMinX).toFixed(1);
+      document.getElementById('metricsText').textContent = `前腳水平擺幅: ${rStride} mm | 後腳水平擺幅: ${lStride} mm`;
+
+      const cO_left = toCanvas(O_left, centerX, centerY);
+      const cO_right = toCanvas(O_right, centerX, centerY);
+
+      // 1. 繪製底盤機架與馬達（隨 SCALE 放大 30%）
+      ctx.fillStyle = '#14532d';
+      ctx.fillRect(cO_left.x - 18, cO_left.y - 6, (cO_right.x - cO_left.x) + 36, 12);
+
+      // 馬達本體
+      ctx.fillStyle = '#94a3b8';
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 1.4;
+      ctx.fillRect(cO_right.x - 74, cO_right.y - 26, 66, 36);
+      ctx.strokeRect(cO_right.x - 74, cO_right.y - 26, 66, 36);
+      ctx.fillStyle = '#0284c7';
+      ctx.fillRect(cO_right.x - 93, cO_right.y - 22, 19, 28);
+
+      // 2. 繪製前腳與後腳足端軌跡虛線
+      ctx.save();
+      ctx.setLineDash([5, 5]);
+      ctx.strokeStyle = '#eab308';
+      ctx.lineWidth = 2;
+      [leftPath, rightPath].forEach(path => {
+        ctx.beginPath();
+        path.forEach((pt, idx) => {
+          const cPt = toCanvas(pt, centerX, centerY);
+          if (idx === 0) ctx.moveTo(cPt.x, cPt.y);
+          else ctx.lineTo(cPt.x, cPt.y);
+        });
+        ctx.stroke();
+      });
+      ctx.restore();
+
+      // 3. 取得當前角度狀態
+      const cur = computeStep(theta);
+      const cT_left = toCanvas(cur.T_left, centerX, centerY);
+      const cT_right = toCanvas(cur.T_right, centerX, centerY);
+      const cCrank_right = toCanvas(cur.Crank_right, centerX, centerY);
+
+      // 4. 繪製後腳（左）與前腳（右）
+      drawFoot(ctx, cur.footLeft, centerX, centerY, SCALE, true);
+      drawFoot(ctx, cur.footRight, centerX, centerY, SCALE, true);
+
+      // 5. 繪製右側馬達曲軸臂（藍色桿沒有連接曲軸）
+      drawBar(ctx, cO_right, cCrank_right, '#64748b', 10);
+
+      // 6. 繪製 X 型交叉雙連桿
+      drawBar(ctx, cO_left, cT_right, 'rgba(37, 99, 235, 0.88)', 17);
+      drawBar(ctx, cT_left, cCrank_right, 'rgba(220, 38, 38, 0.88)', 17);
+
+      // 7. 繪製所有樞軸銷釘
+      drawPin(ctx, cO_left, 6, '#cbd5e1');
+      drawPin(ctx, cO_right, 6, '#cbd5e1');
+      drawPin(ctx, cT_left, 4.8, '#ffffff');
+      drawPin(ctx, cT_right, 4.8, '#ffffff');
+      drawPin(ctx, cCrank_right, 4.5, '#facc15');
+
+      // 8. 繪製位於圖像外邊的工程尺寸標註（機架、腳長、曲軸、浮桿、搖桿）
+      if (state.showLabels) {
+        const halfBotPx = (state.bottomWidth / 2) * SCALE;
+
+        // 搖桿標註：拉至連桿最上方外側
+        drawDimension(ctx, cT_left, cCrank_right, -52, `搖桿 (${state.rocker}mm)`, '#15803d', 12);
+
+        // 機架標註：拉至底部軌道外側（避免與腳掌重疊）
+        const frameDropY = cO_left.y + (state.footLen - state.coupler + state.footArc) * SCALE + 32;
+        ctx.save();
+        ctx.strokeStyle = '#15803d';
+        ctx.lineWidth = 1.1;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(cO_left.x, cO_left.y);
+        ctx.lineTo(cO_left.x, frameDropY);
+        ctx.moveTo(cO_right.x, cO_right.y);
+        ctx.lineTo(cO_right.x, frameDropY);
+        ctx.stroke();
+        ctx.restore();
+        drawDimension(ctx, { x: cO_left.x, y: frameDropY }, { x: cO_right.x, y: frameDropY }, 0, `機架 (${state.frame}mm)`, '#15803d', 12);
+
+        // 浮桿與腳長標註：全部拉至前腳右側外邊，完全不遮擋前腳
+        const cBot_right = toCanvas(cur.footRight.botCenter, centerX, centerY);
+        drawDimension(ctx, cT_right, cO_right, -(halfBotPx + 22), `浮桿 (${state.coupler}mm)`, '#0284c7', 12);
+        drawDimension(ctx, cT_right, cBot_right, -(halfBotPx + 68), `腳長 (${state.footLen}mm)`, '#15803d', 12);
+
+        // 曲軸標註：引線拉至右側外邊空白處
+        const crankMidX = (cO_right.x + cCrank_right.x) / 2;
+        const crankMidY = (cO_right.y + cCrank_right.y) / 2;
+        const crankLabelPos = {
+          x: cO_right.x + halfBotPx + 22,
+          y: cO_right.y + 10
+        };
+        ctx.save();
+        ctx.strokeStyle = '#b45309';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(crankMidX, crankMidY);
+        ctx.lineTo(crankLabelPos.x, crankLabelPos.y);
+        ctx.stroke();
+
+        const cText = `曲軸 (${state.crank}mm)`;
+        ctx.font = 'bold 12px "Microsoft JhengHei", sans-serif';
+        const w = ctx.measureText(cText).width;
+        ctx.fillStyle = 'rgba(255,255,255,0.94)';
+        ctx.fillRect(crankLabelPos.x - 3, crankLabelPos.y - 9, w + 6, 18);
+        ctx.fillStyle = '#b45309';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(cText, crankLabelPos.x, crankLabelPos.y);
+        ctx.restore();
+      }
+
+      const deg = Math.round(((theta % (Math.PI * 2)) * 180) / Math.PI);
+      document.getElementById('angleText').textContent = `曲軸角度: ${deg}°`;
+    }
+
+    function loop() {
+      if (!isPlaying) return;
+      theta += 0.02 * state.speed;
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    updateAllViews();
+    loop();
+  </script>
+</body>
+</html>

@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>連桿的種類 - 互動模擬器</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700&family=Noto+Sans+TC:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans TC', sans-serif;
+            background-color: #f1f5f9;
+        }
+        /* 自定義滑桿樣式 */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: currentColor;
+            cursor: pointer;
+            margin-top: -5px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: #e2e8f0;
+            border-radius: 3px;
+        }
+        .canvas-box {
+            position: relative;
+            width: 100%;
+            height: 230px;
+            background: radial-gradient(circle at center, #ffffff 0%, #f8fafc 100%);
+            border-radius: 0.75rem;
+            overflow: hidden;
+        }
+        .canvas-box canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); opacity: 0.8; }
+            100% { transform: scale(1.3); opacity: 0; }
+        }
+        .speaking-ring::after {
+            content: '';
+            position: absolute;
+            inset: -4px;
+            border-radius: 9999px;
+            border: 2px solid #3b82f6;
+            animation: pulse-ring 1s infinite;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased p-3 sm:p-6">
+
+    <div class="max-w-6xl mx-auto">
+        <!-- 頂部極簡標題與全域控制 -->
+        <header class="flex flex-wrap items-center justify-between gap-3 bg-white px-5 py-3.5 rounded-2xl shadow-sm border border-slate-200 mb-5">
+            <div class="flex items-center gap-2.5">
+                <span class="text-2xl">🦾</span>
+                <h1 class="text-lg sm:text-xl font-bold text-slate-900">連桿的種類（Types of Linkages）</h1>
+            </div>
+            <div class="flex items-center gap-3">
+                <label class="inline-flex items-center cursor-pointer text-xs sm:text-sm font-medium text-slate-600 bg-slate-100 px-3 py-1.5 rounded-xl hover:bg-slate-200 transition">
+                    <input type="checkbox" id="showArrows" class="mr-1.5 rounded text-blue-600" checked>
+                    顯示輸入/輸出箭頭
+                </label>
+                <button id="btnPlayPause" onclick="togglePlay()" class="px-4 py-1.5 bg-slate-800 hover:bg-slate-700 text-white text-xs sm:text-sm font-bold rounded-xl transition flex items-center gap-1.5 shadow-sm">
+                    <span id="playIcon">⏸️</span> <span id="playText">暫停</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- 四宮格主體 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+
+            <!-- 1. 均性運動連桿 (Toggle Linkage) -->
+            <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border-2 border-blue-100 flex flex-col justify-between">
+                <div class="mb-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="px-2 py-0.5 bg-blue-100 text-blue-700 text-xs font-bold rounded-md">01</span>
+                        <h2 class="text-lg font-bold text-slate-900">均性運動連桿</h2>
+                        <span class="text-sm font-semibold text-blue-600">Toggle Linkage</span>
+                        <button onclick="speakWord('Toggle Linkage', this)" title="點擊發音" class="relative w-7 h-7 rounded-full bg-blue-50 hover:bg-blue-100 text-blue-600 flex items-center justify-center transition">
+                            🔊
+                        </button>
+                    </div>
+                    <p class="text-xs sm:text-sm text-slate-500 mt-1">⬇️ 下壓產生巨大橫向推力，把廢料壓緊（例：垃圾壓縮機）</p>
+                </div>
+
+                <div class="canvas-box border border-slate-100 mb-3" id="wrap-toggle">
+                    <canvas id="canvas-toggle"></canvas>
+                </div>
+
+                <div class="space-y-2 bg-slate-50 px-3.5 py-2.5 rounded-xl text-xs">
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-slate-600">下壓速度：</span>
+                        <div class="flex items-center gap-2 w-44 text-blue-600">
+                            <input type="range" id="speed-toggle" min="0.2" max="2.5" step="0.1" value="1.0" class="w-full">
+                            <span id="val-toggle" class="font-mono font-bold w-10 text-right">1.0x</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-slate-600">支點高度：</span>
+                        <div class="flex items-center gap-2 w-44 text-blue-600">
+                            <input type="range" id="pivot-toggle" min="-15" max="15" step="1" value="0" class="w-full">
+                            <span id="val-pivot-toggle" class="font-mono font-bold w-10 text-right">0</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. 反向運動連桿 (Reverse Motion Linkage) -->
+            <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border-2 border-emerald-100 flex flex-col justify-between">
+                <div class="mb-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 text-xs font-bold rounded-md">02</span>
+                        <h2 class="text-lg font-bold text-slate-900">反向運動連桿</h2>
+                        <span class="text-sm font-semibold text-emerald-600">Reverse Motion Linkage</span>
+                        <button onclick="speakWord('Reverse Motion Linkage', this)" title="點擊發音" class="relative w-7 h-7 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-600 flex items-center justify-center transition">
+                            🔊
+                        </button>
+                    </div>
+                    <p class="text-xs sm:text-sm text-slate-500 mt-1">⇄ 繞中間固定支點轉動，使輸出與輸入方向完全相反</p>
+                </div>
+
+                <div class="canvas-box border border-slate-100 mb-3" id="wrap-reverse">
+                    <canvas id="canvas-reverse"></canvas>
+                </div>
+
+                <div class="space-y-2 bg-slate-50 px-3.5 py-2.5 rounded-xl text-xs">
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-slate-600">擺動幅度：</span>
+                        <div class="flex items-center gap-2 w-44 text-emerald-600">
+                            <input type="range" id="amp-reverse" min="10" max="40" step="2" value="26" class="w-full">
+                            <span id="val-reverse" class="font-mono font-bold w-10 text-right">26°</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-slate-600">支點位置：</span>
+                        <div class="flex items-center gap-2 w-44 text-emerald-600">
+                            <input type="range" id="pivot-reverse" min="-22" max="22" step="2" value="0" class="w-full">
+                            <span id="val-pivot-reverse" class="font-mono font-bold w-10 text-right">中</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. 平行運動連桿 (Parallel Motion Linkage) -->
+            <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border-2 border-amber-100 flex flex-col justify-between">
+                <div class="mb-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="px-2 py-0.5 bg-amber-100 text-amber-700 text-xs font-bold rounded-md">03</span>
+                        <h2 class="text-lg font-bold text-slate-900">平行運動連桿</h2>
+                        <span class="text-sm font-semibold text-amber-600">Parallel Motion Linkage</span>
+                        <button onclick="speakWord('Parallel Motion Linkage', this)" title="點擊發音" class="relative w-7 h-7 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-600 flex items-center justify-center transition">
+                            🔊
+                        </button>
+                    </div>
+                    <p class="text-xs sm:text-sm text-slate-500 mt-1">⇉ 保持平行四邊形，輸入與輸出維持同方向（例：工具箱）</p>
+                </div>
+
+                <div class="canvas-box border border-slate-100 mb-3" id="wrap-parallel">
+                    <canvas id="canvas-parallel"></canvas>
+                </div>
+
+                <div class="space-y-2 bg-slate-50 px-3.5 py-2.5 rounded-xl text-xs">
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-slate-600">傾斜幅度：</span>
+                        <div class="flex items-center gap-2 w-44 text-amber-600">
+                            <input type="range" id="amp-parallel" min="10" max="45" step="2" value="30" class="w-full">
+                            <span id="val-parallel" class="font-mono font-bold w-10 text-right">30°</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-slate-600">支點間距：</span>
+                        <div class="flex items-center gap-2 w-44 text-amber-600">
+                            <input type="range" id="pivot-parallel" min="75" max="155" step="5" value="115" class="w-full">
+                            <span id="val-pivot-parallel" class="font-mono font-bold w-10 text-right">115</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. 旋轉運動連桿 (Crank and Slider / Rotary Linkage) -->
+            <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border-2 border-rose-100 flex flex-col justify-between">
+                <div class="mb-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="px-2 py-0.5 bg-rose-100 text-rose-700 text-xs font-bold rounded-md">04</span>
+                        <h2 class="text-lg font-bold text-slate-900">旋轉運動連桿</h2>
+                        <span class="text-sm font-semibold text-rose-600">Crank and Slider</span>
+                        <button onclick="speakWord('Crank and Slider', this)" title="點擊發音" class="relative w-7 h-7 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 flex items-center justify-center transition">
+                            🔊
+                        </button>
+                    </div>
+                    <p class="text-xs sm:text-sm text-slate-500 mt-1">🔄 滑塊直線往復輸入，帶動轉盤作圓周旋轉（例：蒸汽火車輪）</p>
+                </div>
+
+                <div class="canvas-box border border-slate-100 mb-3" id="wrap-rotary">
+                    <canvas id="canvas-rotary"></canvas>
+                </div>
+
+                <div class="space-y-2 bg-slate-50 px-3.5 py-2.5 rounded-xl text-xs">
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-slate-600">運轉速度：</span>
+                        <div class="flex items-center gap-2 w-44 text-rose-600">
+                            <input type="range" id="speed-rotary" min="0.2" max="2.5" step="0.1" value="1.0" class="w-full">
+                            <span id="val-rotary" class="font-mono font-bold w-10 text-right">1.0x</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-slate-600">轉盤支點：</span>
+                        <div class="flex items-center gap-2 w-44 text-rose-600">
+                            <input type="range" id="pivot-rotary" min="-25" max="20" step="1" value="0" class="w-full">
+                            <span id="val-pivot-rotary" class="font-mono font-bold w-10 text-right">0</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 英文發音功能 (Web Speech API)
+        // ==========================================
+        function speakWord(text, btnElement) {
+            if (!('speechSynthesis' in window)) return;
+            window.speechSynthesis.cancel();
+            
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'en-US';
+            utterance.rate = 0.9;
+
+            document.querySelectorAll('.speaking-ring').forEach(el => el.classList.remove('speaking-ring'));
+            if (btnElement) {
+                btnElement.classList.add('speaking-ring');
+                utterance.onend = () => btnElement.classList.remove('speaking-ring');
+                utterance.onerror = () => btnElement.classList.remove('speaking-ring');
+            }
+
+            window.speechSynthesis.speak(utterance);
+        }
+
+        // ==========================================
+        // 2. 狀態與畫布初始化
+        // ==========================================
+        let isPlaying = true;
+        let lastTime = 0;
+
+        const state = {
+            toggle: { t: 0, speed: 1.0, pivotOffsetY: 0 },
+            reverse: { t: 0, amp: 26, pivotOffsetY: 0 },
+            parallel: { t: 0, amp: 30, baseW: 115 },
+            rotary: { t: 0, speed: 1.0, pivotOffsetX: 0 }
+        };
+
+        const canvases = {
+            toggle: { el: document.getElementById('canvas-toggle'), wrap: document.getElementById('wrap-toggle') },
+            reverse: { el: document.getElementById('canvas-reverse'), wrap: document.getElementById('wrap-reverse') },
+            parallel: { el: document.getElementById('canvas-parallel'), wrap: document.getElementById('wrap-parallel') },
+            rotary: { el: document.getElementById('canvas-rotary'), wrap: document.getElementById('wrap-rotary') }
+        };
+
+        function resizeAllCanvases() {
+            const dpr = window.devicePixelRatio || 1;
+            Object.values(canvases).forEach(item => {
+                const width = item.wrap.clientWidth;
+                const height = item.wrap.clientHeight;
+                if (width > 0 && height > 0) {
+                    item.el.width = Math.round(width * dpr);
+                    item.el.height = Math.round(height * dpr);
+                }
+            });
+        }
+        window.addEventListener('resize', resizeAllCanvases);
+        const resizeObserver = new ResizeObserver(() => resizeAllCanvases());
+        Object.values(canvases).forEach(item => resizeObserver.observe(item.wrap));
+
+        // ==========================================
+        // 3. 通用機械繪圖工具 (連桿、關節、箭頭)
+        // ==========================================
+        function drawLinkBar(ctx, x1, y1, x2, y2, thickness = 12, fill = '#e2e8f0', stroke = '#475569') {
+            const dx = x2 - x1;
+            const dy = y2 - y1;
+            const len = Math.hypot(dx, dy);
+            const angle = Math.atan2(dy, dx);
+
+            ctx.save();
+            ctx.translate(x1, y1);
+            ctx.rotate(angle);
+            ctx.fillStyle = fill;
+            ctx.strokeStyle = stroke;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(-thickness / 2, -thickness / 2, len + thickness, thickness, thickness / 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawPivot(ctx, x, y, isFixed = false) {
+            ctx.save();
+            if (isFixed) {
+                // 固定支點：黑圈白芯標記
+                ctx.fillStyle = '#1e293b';
+                ctx.beginPath();
+                ctx.arc(x, y, 6.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(x, y, 2.5, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                // 活動關節：白底深邊小圓環
+                ctx.fillStyle = '#ffffff';
+                ctx.strokeStyle = '#334155';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        function drawForceArrow(ctx, fromX, fromY, toX, toY, color = '#ef4444', label = '', labelPos = 'top') {
+            const headlen = 8;
+            const angle = Math.atan2(toY - fromY, toX - fromX);
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.fillStyle = color;
+            ctx.lineWidth = 2.5;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(fromX, fromY);
+            ctx.lineTo(toX, toY);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(toX, toY);
+            ctx.lineTo(toX - headlen * Math.cos(angle - Math.PI / 6), toY - headlen * Math.sin(angle - Math.PI / 6));
+            ctx.lineTo(toX - headlen * Math.cos(angle + Math.PI / 6), toY - headlen * Math.sin(angle + Math.PI / 6));
+            ctx.closePath();
+            ctx.fill();
+
+            if (label) {
+                ctx.font = 'bold 11px "Noto Sans TC", sans-serif';
+                ctx.textAlign = 'center';
+                const midX = (fromX + toX) / 2;
+                const midY = (fromY + toY) / 2;
+                const offsetY = labelPos === 'top' ? -8 : 16;
+                ctx.fillText(label, midX, midY + offsetY);
+            }
+            ctx.restore();
+        }
+
+        // ==========================================
+        // 4. 四種連桿機構動畫繪製
+        // ==========================================
+
+        // (1) 均性運動連桿 (Toggle Linkage - 廢料壓縮機)
+        function renderToggle(ctx, w, h, t, pivotOffsetY, showArrows) {
+            const cx = w / 2;
+            const cy = h / 2 + 12;
+            const boxW = Math.min(w * 0.72, 250);
+            const boxH = 110;
+            const leftWall = cx - boxW / 2;
+            const rightWall = cx + boxW / 2;
+            const floorY = cy + 52;
+
+            // 1. 繪製 U 型鋼槽外框
+            ctx.fillStyle = '#cbd5e1';
+            ctx.fillRect(leftWall - 8, floorY - boxH, 8, boxH + 8);
+            ctx.fillRect(rightWall, floorY - boxH, 8, boxH + 8);
+            ctx.fillRect(leftWall - 8, floorY, boxW + 16, 8);
+
+            // 2. 連桿幾何計算 (肘節機構 + 可調右側固定支點高度)
+            const phase = (Math.sin(t * 2.2) + 1) / 2;
+            const L = boxW * 0.34;
+            const rightAnchorX = rightWall - 12;
+            const blockJointY = floorY - 36;
+            const rightAnchorY = blockJointY + pivotOffsetY;
+            
+            const baseMidY = (rightAnchorY + blockJointY) / 2;
+            const maxLift = L * 0.72;
+            const minLift = L * 0.12;
+            const jointY = baseMidY - (maxLift - phase * (maxLift - minLift));
+
+            const dyRight = rightAnchorY - jointY;
+            const dxRight = Math.sqrt(Math.max(10, L * L - dyRight * dyRight));
+            const jointX = rightAnchorX - dxRight;
+
+            const dyLeft = blockJointY - jointY;
+            const dxLeft = Math.sqrt(Math.max(10, L * L - dyLeft * dyLeft));
+            const blockJointX = jointX - dxLeft;
+
+            // 3. 繪製左側被壓縮的趣味廢料
+            const blockW = 28;
+            const blockLeftX = blockJointX - blockW / 2;
+            const scrapW = Math.max(16, blockLeftX - leftWall - 2);
+            
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(leftWall, floorY - 62, scrapW, 62);
+            ctx.clip();
+            const scrapColors = ['#94a3b8', '#64748b', '#cbd5e1', '#475569', '#38bdf8'];
+            for (let i = 0; i < 14; i++) {
+                const sx = leftWall + ((i * 19) % Math.max(10, scrapW - 4));
+                const sy = floorY - 10 - ((i * 13) % 45);
+                ctx.fillStyle = scrapColors[i % scrapColors.length];
+                ctx.beginPath();
+                ctx.roundRect(sx, sy, 14, 12, 3);
+                ctx.fill();
+                ctx.strokeStyle = '#334155';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+            }
+            ctx.restore();
+
+            // 4. 繪製右側固定支座
+            ctx.fillStyle = '#64748b';
+            ctx.fillRect(rightWall - 14, rightAnchorY - 12, 14, 24);
+
+            // 5. 繪製帶輪子的黑色壓縮推塊
+            ctx.fillStyle = '#1e293b';
+            ctx.beginPath();
+            ctx.roundRect(blockLeftX, floorY - 66, blockW, 56, 4);
+            ctx.fill();
+            ctx.fillStyle = '#94a3b8';
+            ctx.beginPath();
+            ctx.arc(blockLeftX + 7, floorY - 5, 5, 0, Math.PI * 2);
+            ctx.arc(blockLeftX + blockW - 7, floorY - 5, 5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            // 6. 繪製上方 T 型下壓推桿
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillRect(jointX - 4, jointY - 26, 8, 26);
+            ctx.fillStyle = '#475569';
+            ctx.beginPath();
+            ctx.roundRect(jointX - 18, jointY - 32, 36, 8, 3);
+            ctx.fill();
+
+            // 7. 繪製兩根肘節連桿與關節
+            drawLinkBar(ctx, rightAnchorX, rightAnchorY, jointX, jointY, 11, '#dbeafe', '#2563eb');
+            drawLinkBar(ctx, jointX, jointY, blockJointX, blockJointY, 11, '#dbeafe', '#2563eb');
+            drawPivot(ctx, rightAnchorX, rightAnchorY, true);
+            drawPivot(ctx, jointX, jointY, false);
+            drawPivot(ctx, blockJointX, blockJointY, false);
+
+            // 8. 箭頭標示
+            if (showArrows) {
+                const isPushing = Math.cos(t * 2.2) >= 0;
+                if (isPushing) {
+                    drawForceArrow(ctx, jointX, jointY - 54, jointX, jointY - 36, '#ef4444', '輸入下壓', 'top');
+                    drawForceArrow(ctx, blockLeftX + blockW - 2, floorY - 76, blockLeftX + 2, floorY - 76, '#2563eb', '輸出推力', 'top');
+                } else {
+                    drawForceArrow(ctx, jointX, jointY - 36, jointX, jointY - 54, '#64748b', '回升', 'top');
+                }
+            }
+        }
+
+        // (2) 反向運動連桿 (Reverse Motion Linkage - 可調支點上下位置)
+        function renderReverse(ctx, w, h, t, ampDeg, pivotOffsetY, showArrows) {
+            const cx = w / 2;
+            const cy = h / 2;
+            const pivotY = cy + pivotOffsetY;
+            const maxRad = (ampDeg * Math.PI) / 180;
+            const theta = Math.sin(t * 2.4) * maxRad;
+
+            const topArm = 46 - pivotOffsetY;
+            const botArm = 46 + pivotOffsetY;
+            const barLen = 115;
+
+            const topJointX = cx + Math.sin(theta) * topArm;
+            const topJointY = pivotY - Math.cos(theta) * topArm;
+            const botJointX = cx - Math.sin(theta) * botArm;
+            const botJointY = pivotY + Math.cos(theta) * botArm;
+
+            const topEndX = topJointX - barLen;
+            const botEndX = botJointX + barLen;
+
+            ctx.save();
+            ctx.setLineDash([4, 4]);
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(cx - 165, topJointY);
+            ctx.lineTo(cx + 60, topJointY);
+            ctx.moveTo(cx - 60, botJointY);
+            ctx.lineTo(cx + 165, botJointY);
+            ctx.stroke();
+            ctx.restore();
+
+            drawLinkBar(ctx, topEndX, topJointY, topJointX, topJointY, 12, '#d1fae5', '#059669');
+            drawLinkBar(ctx, botJointX, botJointY, botEndX, botJointY, 12, '#d1fae5', '#059669');
+            drawLinkBar(ctx, topJointX, topJointY, botJointX, botJointY, 12, '#a7f3d0', '#047857');
+
+            drawPivot(ctx, topJointX, topJointY, false);
+            drawPivot(ctx, botJointX, botJointY, false);
+            drawPivot(ctx, cx, pivotY, true);
+
+            ctx.fillStyle = '#065f46';
+            ctx.font = 'bold 12px "Noto Sans TC", sans-serif';
+            ctx.fillText('固定支點', cx + 14, pivotY + 4);
+
+            if (showArrows) {
+                const dir = Math.cos(t * 2.4) >= 0 ? 1 : -1;
+                const topArrowMid = (topEndX + topJointX) / 2;
+                const botArrowMid = (botJointX + botEndX) / 2;
+                const ratio = botArm / topArm;
+                const inLen = 16;
+                const outLen = Math.min(34, Math.max(8, Math.round(inLen * ratio)));
+
+                drawForceArrow(ctx, topArrowMid - dir * inLen, topJointY - 18, topArrowMid + dir * inLen, topJointY - 18, '#ef4444', '輸入運動', 'top');
+                drawForceArrow(ctx, botArrowMid + dir * outLen, botJointY + 18, botArrowMid - dir * outLen, botJointY + 18, '#059669', '輸出運動(反向)', 'bottom');
+            }
+        }
+
+        // (3) 平行運動連桿 (Parallel Motion Linkage - 可調支點 A, B 間距)
+        function renderParallel(ctx, w, h, t, ampDeg, baseW, showArrows) {
+            const cx = w / 2;
+            const cy = h / 2 + 8;
+            const sideH = 92;
+
+            // 底座固定支點 A 與 B (隨 baseW 調整位置)
+            const ax = cx - baseW / 2;
+            const ay = cy + sideH / 2;
+            const bx = cx + baseW / 2;
+            const by = ay;
+
+            // 擺動角度
+            const maxRad = (ampDeg * Math.PI) / 180;
+            const theta = Math.sin(t * 2.4) * maxRad;
+
+            // 上方關節 D 與 C (永遠維持平行四邊形)
+            const dx = ax + Math.sin(theta) * sideH;
+            const dy = ay - Math.cos(theta) * sideH;
+            const cx_pt = bx + Math.sin(theta) * sideH;
+            const cy_pt = by - Math.cos(theta) * sideH;
+
+            // 繪製底座 AB
+            drawLinkBar(ctx, ax, ay, bx, by, 12, '#fef3c7', '#b45309');
+            // 繪製左側輸入連桿 AD 與右側輸出連桿 BC
+            drawLinkBar(ctx, ax, ay, dx, dy, 12, '#fde68a', '#d97706');
+            drawLinkBar(ctx, bx, by, cx_pt, cy_pt, 12, '#fde68a', '#d97706');
+            // 繪製頂部連桿 DC
+            drawLinkBar(ctx, dx, dy, cx_pt, cy_pt, 12, '#fef3c7', '#b45309');
+
+            // 關節與支點
+            drawPivot(ctx, ax, ay, true);
+            drawPivot(ctx, bx, by, true);
+            drawPivot(ctx, dx, dy, false);
+            drawPivot(ctx, cx_pt, cy_pt, false);
+
+            // A, B, C, D 字母標註 (對應課本附圖)
+            ctx.fillStyle = '#78350f';
+            ctx.font = 'bold 12px Inter, sans-serif';
+            ctx.fillText('支點 A', ax - 48, ay + 4);
+            ctx.fillText('B', bx + 12, by + 4);
+            ctx.fillText('D', dx - 18, dy - 6);
+            ctx.fillText('C', cx_pt + 10, cy_pt - 6);
+
+            // 輸入與輸出同向箭頭
+            if (showArrows) {
+                const dir = Math.cos(t * 2.4) >= 0 ? 1 : -1;
+                const midAD_X = (ax + dx) / 2;
+                const midAD_Y = (ay + dy) / 2;
+                const midBC_X = (bx + cx_pt) / 2;
+                const midBC_Y = (by + cy_pt) / 2;
+
+                drawForceArrow(ctx, midAD_X - 38 - dir * 14, midAD_Y, midAD_X - 38 + dir * 14, midAD_Y, '#ef4444', '輸入', 'top');
+                drawForceArrow(ctx, midBC_X + 38 - dir * 14, midBC_Y, midBC_X + 38 + dir * 14, midBC_Y, '#d97706', '輸出(同向)', 'top');
+            }
+        }
+
+        // (4) 旋轉運動連桿 (Crank and Slider - 可調轉盤支點水平位置)
+        function renderRotary(ctx, w, h, t, pivotOffsetX, showArrows) {
+            const wheelX = w / 2 - 48 + pivotOffsetX; // 可調轉盤中心支點 X
+            const wheelY = h / 2 - 6;
+            const wheelR = 46;
+            const crankR = 32; // 曲柄半徑
+            const rodLen = 115 - pivotOffsetX; // 連桿長度自動配合滑塊軌道距離
+
+            // 轉盤連續旋轉角度
+            const angle = t * 2.6;
+            const pinX = wheelX + Math.cos(angle) * crankR;
+            const pinY = wheelY + Math.sin(angle) * crankR;
+
+            // 計算右側滑塊在水平軌道 (y = wheelY) 上的精確位置
+            const dy = pinY - wheelY;
+            const dx = Math.sqrt(Math.max(0, rodLen * rodLen - dy * dy));
+            const sliderX = pinX + dx;
+            const sliderY = wheelY;
+
+            // 1. 繪製右側滑塊導軌背景
+            const minSliderX = wheelX + rodLen - crankR;
+            const maxSliderX = wheelX + rodLen + crankR;
+            ctx.fillStyle = '#e2e8f0';
+            ctx.beginPath();
+            ctx.roundRect(minSliderX - 15, sliderY - 22, (maxSliderX - minSliderX) + 30, 44, 6);
+            ctx.fill();
+
+            // 2. 繪製左側大圓盤 (飛輪)
+            ctx.save();
+            ctx.translate(wheelX, wheelY);
+            ctx.rotate(angle);
+            ctx.fillStyle = '#ffe4e6';
+            ctx.strokeStyle = '#e11d48';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(0, 0, wheelR, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // 裝飾輪輻讓旋轉方向更明顯
+            ctx.strokeStyle = '#fda4af';
+            ctx.lineWidth = 2;
+            for (let i = 0; i < 4; i++) {
+                ctx.rotate(Math.PI / 2);
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.lineTo(wheelR - 4, 0);
+                ctx.stroke();
+            }
+            ctx.restore();
+
+            // 3. 繪製右側往復滑塊
+            ctx.fillStyle = '#be123c';
+            ctx.beginPath();
+            ctx.roundRect(sliderX - 12, sliderY - 18, 24, 36, 4);
+            ctx.fill();
+
+            // 4. 繪製連接圓盤與滑塊的連桿
+            drawLinkBar(ctx, pinX, pinY, sliderX, sliderY, 11, '#ffffff', '#e11d48');
+
+            // 5. 繪製中心軸與關節
+            drawPivot(ctx, wheelX, wheelY, true);
+            drawPivot(ctx, pinX, pinY, false);
+            drawPivot(ctx, sliderX, sliderY, false);
+
+            // 6. 標示輸入(直線往復)與輸出(圓周旋轉)箭頭
+            if (showArrows) {
+                // 滑塊下方雙向箭頭 (輸入運動)
+                const midRail = (minSliderX + maxSliderX) / 2;
+                drawForceArrow(ctx, midRail - 22, sliderY + 32, midRail + 22, sliderY + 32, '#ef4444');
+                drawForceArrow(ctx, midRail + 22, sliderY + 32, midRail - 22, sliderY + 32, '#ef4444', '輸入運動', 'bottom');
+
+                // 圓盤下方圓弧箭頭 (輸出運動)
+                ctx.save();
+                ctx.strokeStyle = '#e11d48';
+                ctx.fillStyle = '#e11d48';
+                ctx.lineWidth = 2.5;
+                const arcR = wheelR + 11;
+                ctx.beginPath();
+                ctx.arc(wheelX, wheelY, arcR, Math.PI * 0.72, Math.PI * 0.28, true);
+                ctx.stroke();
+
+                // 弧線箭頭尖端
+                const tipAngle = Math.PI * 0.28;
+                const tipX = wheelX + arcR * Math.cos(tipAngle);
+                const tipY = wheelY + arcR * Math.sin(tipAngle);
+                const tanAngle = tipAngle - Math.PI / 2;
+                ctx.beginPath();
+                ctx.moveTo(tipX, tipY);
+                ctx.lineTo(tipX - 8 * Math.cos(tanAngle - 0.5), tipY - 8 * Math.sin(tanAngle - 0.5));
+                ctx.lineTo(tipX - 8 * Math.cos(tanAngle + 0.5), tipY - 8 * Math.sin(tanAngle + 0.5));
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.font = 'bold 11px "Noto Sans TC", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('輸出旋轉', wheelX, wheelY + arcR + 15);
+                ctx.restore();
+            }
+        }
+
+        // ==========================================
+        // 5. 主動畫迴圈與控制項綁定
+        // ==========================================
+        function animate(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const dt = (timestamp - lastTime) / 1000;
+            lastTime = timestamp;
+
+            if (isPlaying) {
+                state.toggle.t += dt * state.toggle.speed;
+                state.reverse.t += dt;
+                state.parallel.t += dt;
+                state.rotary.t += dt * state.rotary.speed;
+            }
+
+            const showArrows = document.getElementById('showArrows').checked;
+            const dpr = window.devicePixelRatio || 1;
+
+            Object.entries(canvases).forEach(([key, item]) => {
+                const width = item.wrap.clientWidth;
+                const height = item.wrap.clientHeight;
+                if (width === 0 || height === 0) return;
+
+                const targetW = Math.round(width * dpr);
+                const targetH = Math.round(height * dpr);
+                if (item.el.width !== targetW || item.el.height !== targetH) {
+                    item.el.width = targetW;
+                    item.el.height = targetH;
+                }
+
+                const ctx = item.el.getContext('2d');
+                ctx.save();
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                ctx.clearRect(0, 0, width, height);
+
+                if (key === 'toggle') renderToggle(ctx, width, height, state.toggle.t, state.toggle.pivotOffsetY, showArrows);
+                if (key === 'reverse') renderReverse(ctx, width, height, state.reverse.t, state.reverse.amp, state.reverse.pivotOffsetY, showArrows);
+                if (key === 'parallel') renderParallel(ctx, width, height, state.parallel.t, state.parallel.amp, state.parallel.baseW, showArrows);
+                if (key === 'rotary') renderRotary(ctx, width, height, state.rotary.t, state.rotary.pivotOffsetX, showArrows);
+                ctx.restore();
+            });
+
+            requestAnimationFrame(animate);
+        }
+
+        function togglePlay() {
+            isPlaying = !isPlaying;
+            document.getElementById('playIcon').textContent = isPlaying ? '⏸️' : '▶️';
+            document.getElementById('playText').textContent = isPlaying ? '暫停' : '繼續';
+        }
+
+        // 綁定四個獨立調校滑桿與支點滑桿
+        document.getElementById('speed-toggle').addEventListener('input', e => {
+            state.toggle.speed = parseFloat(e.target.value);
+            document.getElementById('val-toggle').textContent = state.toggle.speed.toFixed(1) + 'x';
+        });
+        document.getElementById('pivot-toggle').addEventListener('input', e => {
+            state.toggle.pivotOffsetY = parseInt(e.target.value);
+            const v = state.toggle.pivotOffsetY;
+            document.getElementById('val-pivot-toggle').textContent = (v > 0 ? '+' : '') + v;
+        });
+
+        document.getElementById('amp-reverse').addEventListener('input', e => {
+            state.reverse.amp = parseInt(e.target.value);
+            document.getElementById('val-reverse').textContent = state.reverse.amp + '°';
+        });
+        document.getElementById('pivot-reverse').addEventListener('input', e => {
+            state.reverse.pivotOffsetY = parseInt(e.target.value);
+            const v = state.reverse.pivotOffsetY;
+            document.getElementById('val-pivot-reverse').textContent = v === 0 ? '中' : (v < 0 ? `上${-v}` : `下${v}`);
+        });
+
+        document.getElementById('amp-parallel').addEventListener('input', e => {
+            state.parallel.amp = parseInt(e.target.value);
+            document.getElementById('val-parallel').textContent = state.parallel.amp + '°';
+        });
+        document.getElementById('pivot-parallel').addEventListener('input', e => {
+            state.parallel.baseW = parseInt(e.target.value);
+            document.getElementById('val-pivot-parallel').textContent = state.parallel.baseW;
+        });
+
+        document.getElementById('speed-rotary').addEventListener('input', e => {
+            state.rotary.speed = parseFloat(e.target.value);
+            document.getElementById('val-rotary').textContent = state.rotary.speed.toFixed(1) + 'x';
+        });
+        document.getElementById('pivot-rotary').addEventListener('input', e => {
+            state.rotary.pivotOffsetX = parseInt(e.target.value);
+            const v = state.rotary.pivotOffsetX;
+            document.getElementById('val-pivot-rotary').textContent = (v > 0 ? '+' : '') + v;
+        });
+
+        window.onload = function() {
+            resizeAllCanvases();
+            requestAnimationFrame(animate);
+        };
+    </script>
+</body>
+</html>

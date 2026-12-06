@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>四連桿機構運動模擬 (Four-Bar Linkage)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #f8fafc;
+        }
+        .serif-text {
+            font-family: 'Noto Serif TC', serif;
+        }
+        canvas {
+            touch-action: none; /* 防止觸控拖曳時捲動頁面 */
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4 sm:p-6 text-slate-800">
+
+    <!-- 主容器 -->
+    <div class="w-full max-w-5xl bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
+        
+        <!-- 標題與口訣區塊 (參考附圖文字) -->
+        <div class="p-6 sm:p-8 border-b border-slate-100 bg-gradient-to-r from-slate-50 to-white">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <div>
+                    <h1 class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-wide mb-2">四連桿機構</h1>
+                    <p class="serif-text text-base sm:text-lg text-slate-600 leading-relaxed">
+                        四連桿，機架為礎，首尾二桿，一轉一搖，中連浮桿；<br class="hidden sm:inline">
+                        轉為力之始，是謂曲軸，搖為搖桿，力所共出之處也。
+                    </p>
+                </div>
+                <!-- 狀態標籤 -->
+                <div class="flex items-center gap-2 self-start md:self-center bg-amber-50 border border-amber-200 px-4 py-2 rounded-xl">
+                    <span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse" id="statusDot"></span>
+                    <span class="text-sm font-medium text-amber-900" id="statusText">運轉中 (曲柄搖桿機構)</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 畫布與圖例區塊 -->
+        <div class="grid grid-cols-1 lg:grid-cols-4 bg-white">
+            <!-- 互動模擬畫布 -->
+            <div class="lg:col-span-3 relative flex flex-col items-center justify-center p-2 sm:p-4 bg-slate-50/50">
+                <div class="w-full h-[380px] sm:h-[460px] relative rounded-xl overflow-hidden bg-white border border-slate-200 shadow-inner">
+                    <canvas id="linkageCanvas" class="w-full h-full cursor-grab active:cursor-grabbing"></canvas>
+                    
+                    <!-- 畫布角落提示 -->
+                    <div class="absolute bottom-3 left-3 bg-white/90 backdrop-blur-sm px-3 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-500 pointer-events-none">
+                        💡 提示：可直接用滑鼠或手指拖曳「曲軸 B 點」手動控制角度
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右側圖例與即時數據 (參考附圖右側說明) -->
+            <div class="p-6 border-t lg:border-t-0 lg:border-l border-slate-100 flex flex-col justify-between bg-white">
+                <div>
+                    <h2 class="text-sm font-bold uppercase tracking-wider text-slate-400 mb-4">機構組成圖例</h2>
+                    <ul class="space-y-3.5 text-base font-medium text-slate-700">
+                        <li class="flex items-center gap-3 p-2 rounded-lg bg-slate-50 border border-slate-100">
+                            <span class="w-7 h-7 rounded-md bg-slate-800 text-white flex items-center justify-center text-sm font-bold">1</span>
+                            <div>
+                                <div class="text-slate-900">連心線（機架）</div>
+                                <div class="text-xs text-slate-500">固定不動之基準桿 (AD)</div>
+                            </div>
+                        </li>
+                        <li class="flex items-center gap-3 p-2 rounded-lg bg-blue-50/60 border border-blue-100">
+                            <span class="w-7 h-7 rounded-md bg-blue-600 text-white flex items-center justify-center text-sm font-bold">2</span>
+                            <div>
+                                <div class="text-blue-950">曲軸（曲柄）</div>
+                                <div class="text-xs text-blue-600/80">作 360° 整周迴轉 (AB)</div>
+                            </div>
+                        </li>
+                        <li class="flex items-center gap-3 p-2 rounded-lg bg-emerald-50/60 border border-emerald-100">
+                            <span class="w-7 h-7 rounded-md bg-emerald-600 text-white flex items-center justify-center text-sm font-bold">3</span>
+                            <div>
+                                <div class="text-emerald-950">搖桿（連接桿）</div>
+                                <div class="text-xs text-emerald-600/80">中連浮桿，傳遞動力 (BC)</div>
+                            </div>
+                        </li>
+                        <li class="flex items-center gap-3 p-2 rounded-lg bg-amber-50/60 border border-amber-100">
+                            <span class="w-7 h-7 rounded-md bg-amber-600 text-white flex items-center justify-center text-sm font-bold">4</span>
+                            <div>
+                                <div class="text-amber-950">浮桿</div>
+                                <div class="text-xs text-amber-600/80">在 C₁ 與 C₂ 間往復擺動 (CD)</div>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- 即時角度資訊 -->
+                <div class="mt-6 pt-5 border-t border-slate-100">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">即時運動參數</h3>
+                    <div class="grid grid-cols-2 gap-2 text-sm">
+                        <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-100">
+                            <span class="text-slate-400 text-xs block">曲軸角度 (θ₂)</span>
+                            <span class="font-mono font-bold text-slate-800 text-base" id="angleCrank">0°</span>
+                        </div>
+                        <div class="bg-slate-50 p-2.5 rounded-lg border border-slate-100">
+                            <span class="text-slate-400 text-xs block">搖桿角度 (θ₄)</span>
+                            <span class="font-mono font-bold text-slate-800 text-base" id="angleRocker">0°</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 底部控制面板 -->
+        <div class="p-4 sm:p-6 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-4">
+            <!-- 播放與控制按鈕 -->
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                <button id="btnPlayPause" class="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-medium rounded-xl shadow-sm transition flex items-center gap-2 text-sm">
+                    <svg id="iconPause" class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
+                    <svg id="iconPlay" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"/></svg>
+                    <span id="textPlayPause">暫停</span>
+                </button>
+
+                <button id="btnReverse" class="px-3.5 py-2.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-medium rounded-xl shadow-sm transition text-sm">
+                    🔄 反轉方向
+                </button>
+
+                <button id="btnToggleGuides" class="px-3.5 py-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-medium rounded-xl transition text-sm">
+                    📐 隱藏極限輔助線 (B₁C₁ / B₂C₂)
+                </button>
+            </div>
+
+            <!-- 轉速滑桿 -->
+            <div class="flex items-center gap-3 w-full sm:w-auto">
+                <label for="speedSlider" class="text-sm font-medium text-slate-600 whitespace-nowrap">轉速：</label>
+                <input type="range" id="speedSlider" min="0.2" max="3.0" step="0.1" value="1.0" class="w-full sm:w-32 accent-slate-800 cursor-pointer">
+                <span id="speedValue" class="text-sm font-mono font-semibold text-slate-700 w-10 text-right">1.0x</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 四連桿機構運動學模擬 (Four-Bar Linkage Kinematics Simulation)
+         * 符合葛拉索夫定理 (Grashof's Law): s + l <= p + q，實現曲柄搖桿機構
+         */
+        const canvas = document.getElementById('linkageCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // 連桿長度比例設定 (依據附圖視覺比例設計，並將 BC 長度增加 1/3)
+        // L1: 機架 AD, L2: 曲軸 AB, L3: 浮桿 BC, L4: 搖桿 CD
+        const ratios = {
+            L1: 280,                  // 1 -> 連心線 (機架 AD)
+            L2: 75,                   // 2 -> 曲軸 (AB)
+            L3: Math.round(245 * 4 / 3), // 3 -> 浮桿 (連接桿 BC，長度增加 1/3 變為 327)
+            L4: 165                   // 4 -> 搖桿 (CD)
+        };
+
+        // 模擬狀態變數
+        let state = {
+            theta2: 105 * (Math.PI / 180), // 初始角度 (接近附圖位置)
+            isPlaying: true,
+            direction: 1, // 1: 逆時針, -1: 順時針
+            speed: 1.0,
+            showGuides: true,
+            isDragging: false,
+            scale: 1,
+            originX: 0,
+            originY: 0
+        };
+
+        // 預先計算極限位置 (死點 Dead Centers: B1-C1 與 B2-C2)
+        // 極限位置 1: 曲軸與浮桿拉直共線 (長度為 L3 + L2)
+        // 極限位置 2: 曲軸與浮桿重疊共線 (長度為 L3 - L2)
+        let extremePos = {
+            B1: { x: 0, y: 0 }, C1: { x: 0, y: 0 },
+            B2: { x: 0, y: 0 }, C2: { x: 0, y: 0 },
+            theta4_min: 0, theta4_max: 0
+        };
+
+        /**
+         * 計算兩圓交點 (用於求解連桿機構 C 點位置)
+         * @param {number} x0 圓1中心X (B點)
+         * @param {number} y0 圓1中心Y
+         * @param {number} r0 圓1半徑 (L3 浮桿長)
+         * @param {number} x1 圓2中心X (D點)
+         * @param {number} y1 圓2中心Y
+         * @param {number} r1 圓2半徑 (L4 搖桿長)
+         * @param {boolean} upperBranch 選擇上方或下方分支 (本機構 C 點在 AD 上方)
+         */
+        function getCircleIntersection(x0, y0, r0, x1, y1, r1, upperBranch = true) {
+            const dx = x1 - x0;
+            const dy = y1 - y0;
+            const d = Math.hypot(dx, dy);
+
+            // 檢查是否有解
+            if (d > r0 + r1 || d < Math.abs(r0 - r1) || d === 0) {
+                return null;
+            }
+
+            const a = (r0 * r0 - r1 * r1 + d * d) / (2 * d);
+            const h = Math.sqrt(Math.max(0, r0 * r0 - a * a));
+
+            const x2 = x0 + (a * dx) / d;
+            const y2 = y0 + (a * dy) / d;
+
+            // 在 Canvas 座標系中 (Y 軸向下為正)，上方分支對應較小的 Y 值
+            const rx = -(dy * h) / d;
+            const ry = (dx * h) / d;
+
+            const p1 = { x: x2 + rx, y: y2 + ry };
+            const p2 = { x: x2 - rx, y: y2 - ry };
+
+            return upperBranch ? (p1.y < p2.y ? p1 : p2) : (p1.y >= p2.y ? p1 : p2);
+        }
+
+        /**
+         * 計算兩個死點極限位置的幾何座標 (相對於 A 點為原點 (0,0), D 點為 (L1, 0))
+         */
+        function calculateExtremePositions() {
+            const { L1, L2, L3, L4 } = ratios;
+            const Ax = 0, Ay = 0;
+            const Dx = L1, Dy = 0;
+
+            // 極限 1 (左下方死點 B1, C1): A-B1-C1 共線，AC1 = L3 - L2? 
+            // 觀察附圖：B1 在左下方，A 在 B1 與 C1 之間！這代表 AC1 = L3 - L2
+            const r_AC1 = L3 - L2;
+            const C1 = getCircleIntersection(Ax, Ay, r_AC1, Dx, Dy, L4, true);
+            if (C1) {
+                // B1 在 C1 的反向延長線上 (經過 A 點)
+                const angleAC1 = Math.atan2(C1.y - Ay, C1.x - Ax);
+                const B1 = {
+                    x: Ax - L2 * Math.cos(angleAC1),
+                    y: Ay - L2 * Math.sin(angleAC1)
+                };
+                extremePos.B1 = B1;
+                extremePos.C1 = C1;
+                extremePos.theta4_max = Math.atan2(C1.y - Dy, C1.x - Dx);
+            }
+
+            // 極限 2 (右上方死點 B2, C2): A, B2, C2 共線，B2 在 A 與 C2 之間，AC2 = L2 + L3
+            const r_AC2 = L2 + L3;
+            const C2 = getCircleIntersection(Ax, Ay, r_AC2, Dx, Dy, L4, true);
+            if (C2) {
+                const angleAC2 = Math.atan2(C2.y - Ay, C2.x - Ax);
+                const B2 = {
+                    x: Ax + L2 * Math.cos(angleAC2),
+                    y: Ay + L2 * Math.sin(angleAC2)
+                };
+                extremePos.B2 = B2;
+                extremePos.C2 = C2;
+                extremePos.theta4_min = Math.atan2(C2.y - Dy, C2.x - Dx);
+            }
+        }
+
+        /**
+         * 調整 Canvas 解析度與縮放比例以適應不同螢幕尺寸
+         */
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            // 計算適當的縮放比例，確保加長 BC 後整個機構與標籤仍完整顯示在畫面中央
+            const totalWidth = 530;
+            const totalHeight = 330;
+            state.scale = Math.min(rect.width / totalWidth, rect.height / totalHeight) * 0.90;
+
+            // 設定 A 點在畫面上的基準位置
+            state.originX = rect.width * 0.22;
+            state.originY = rect.height * 0.68;
+        }
+
+        /**
+         * 繪製機架下方的斜線陰影 (參考附圖風格)
+         */
+        function drawGroundHatching(ax, ay, dx, dy) {
+            ctx.save();
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 1.5;
+            const length = dx - ax;
+            const step = 12 * state.scale;
+            const hatchLen = 12 * state.scale;
+
+            for (let x = ax + 6 * state.scale; x < dx - 4 * state.scale; x += step) {
+                ctx.beginPath();
+                ctx.moveTo(x, ay + 3 * state.scale);
+                ctx.lineTo(x - hatchLen * 0.8, ay + 3 * state.scale + hatchLen);
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        /**
+         * 繪製關節樞紐 (帶有雙層圓環的軸承效果，參考附圖 A, D 與 B, C 節點)
+         */
+        function drawJoint(x, y, isFixed = false, radius = 6) {
+            const r = radius * state.scale;
+            ctx.save();
+            
+            if (isFixed) {
+                // 固定樞紐 A 與 D (外黑圈、中黃環、內紅心，還原附圖細節)
+                ctx.beginPath();
+                ctx.arc(x, y, r * 1.45, 0, Math.PI * 2);
+                ctx.fillStyle = '#facc15';
+                ctx.fill();
+                ctx.lineWidth = 2.2 * state.scale;
+                ctx.strokeStyle = '#0f172a';
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.arc(x, y, r * 0.75, 0, Math.PI * 2);
+                ctx.fillStyle = '#dc2626';
+                ctx.fill();
+                ctx.lineWidth = 1.5 * state.scale;
+                ctx.strokeStyle = '#0f172a';
+                ctx.stroke();
+            } else {
+                // 活動關節 B 與 C (橘色圓心與黑邊)
+                ctx.beginPath();
+                ctx.arc(x, y, r, 0, Math.PI * 2);
+                ctx.fillStyle = '#f97316';
+                ctx.fill();
+                ctx.lineWidth = 2.2 * state.scale;
+                ctx.strokeStyle = '#0f172a';
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        /**
+         * 繪製連桿本體
+         */
+        function drawLink(x1, y1, x2, y2, color = '#0f172a', width = 4.5) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.strokeStyle = color;
+            ctx.lineWidth = width * state.scale;
+            ctx.lineCap = 'round';
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        /**
+         * 繪製文字標籤
+         */
+        function drawLabel(text, x, y, options = {}) {
+            const {
+                fontSize = 16,
+                color = '#0f172a',
+                bold = false,
+                serif = true,
+                sub = ''
+            } = options;
+
+            ctx.save();
+            const scaledSize = Math.round(fontSize * state.scale);
+            ctx.font = `${bold ? 'bold ' : ''}${scaledSize}px ${serif ? '"Noto Serif TC", Georgia, serif' : '"Noto Sans TC", sans-serif'}`;
+            ctx.fillStyle = color;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, x, y);
+
+            // 如果有下標 (例如 B1, C2)
+            if (sub) {
+                const textWidth = ctx.measureText(text).width;
+                const subSize = Math.round(scaledSize * 0.7);
+                ctx.font = `${bold ? 'bold ' : ''}${subSize}px "Noto Serif TC", serif`;
+                ctx.fillText(sub, x + textWidth * 0.65, y + scaledSize * 0.25);
+            }
+            ctx.restore();
+        }
+
+        /**
+         * 主繪圖迴圈
+         */
+        function render() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            ctx.clearRect(0, 0, rect.width, rect.height);
+
+            const s = state.scale;
+            const ox = state.originX;
+            const oy = state.originY;
+
+            // 座標轉換輔助函式 (邏輯座標 -> 畫布座標)
+            const toCanvasX = (lx) => ox + lx * s;
+            const toCanvasY = (ly) => oy + ly * s;
+
+            // 計算當前四個關節的邏輯座標
+            const A = { x: 0, y: 0 };
+            const D = { x: ratios.L1, y: 0 };
+            const B = {
+                x: ratios.L2 * Math.cos(state.theta2),
+                y: -ratios.L2 * Math.sin(state.theta2) // 數學逆時針角度轉畫布座標
+            };
+            const C = getCircleIntersection(B.x, B.y, ratios.L3, D.x, D.y, ratios.L4, true);
+
+            if (!C) return;
+
+            const cA = { x: toCanvasX(A.x), y: toCanvasY(A.y) };
+            const cB = { x: toCanvasX(B.x), y: toCanvasY(B.y) };
+            const cC = { x: toCanvasX(C.x), y: toCanvasY(C.y) };
+            const cD = { x: toCanvasX(D.x), y: toCanvasY(D.y) };
+
+            // 1. 繪製幾何軌跡與極限輔助線 (虛線)
+            if (state.showGuides) {
+                ctx.save();
+                ctx.strokeStyle = '#64748b';
+                ctx.lineWidth = 1.3 * s;
+                // 點劃線樣式 (Dash-Dot) 還原工程製圖風格
+                ctx.setLineDash([8 * s, 4 * s, 2 * s, 4 * s]);
+
+                // 曲軸 B 點的完整圓周軌跡
+                ctx.beginPath();
+                ctx.arc(cA.x, cA.y, ratios.L2 * s, 0, Math.PI * 2);
+                ctx.stroke();
+
+                // 搖桿 C 點的圓弧擺動軌跡 (在 C1 與 C2 之間)
+                ctx.beginPath();
+                ctx.arc(cD.x, cD.y, ratios.L4 * s, extremePos.theta4_max - 0.08, extremePos.theta4_min + 0.08);
+                ctx.stroke();
+
+                // 極限位置 1 輔助線 (B1 - A - C1 - D)
+                const cB1 = { x: toCanvasX(extremePos.B1.x), y: toCanvasY(extremePos.B1.y) };
+                const cC1 = { x: toCanvasX(extremePos.C1.x), y: toCanvasY(extremePos.C1.y) };
+                
+                ctx.beginPath();
+                ctx.moveTo(cB1.x, cB1.y);
+                ctx.lineTo(cC1.x, cC1.y);
+                ctx.lineTo(cD.x, cD.y);
+                ctx.stroke();
+
+                // 極限位置 2 輔助線 (A - B2 - C2 - D)
+                const cB2 = { x: toCanvasX(extremePos.B2.x), y: toCanvasY(extremePos.B2.y) };
+                const cC2 = { x: toCanvasX(extremePos.C2.x), y: toCanvasY(extremePos.C2.y) };
+
+                ctx.beginPath();
+                ctx.moveTo(cA.x, cA.y);
+                ctx.lineTo(cC2.x, cC2.y);
+                ctx.lineTo(cD.x, cD.y);
+                ctx.stroke();
+
+                ctx.restore();
+
+                // 繪製極限點標記 (B1, C1, B2, C2)
+                drawJoint(cB1.x, cB1.y, false, 4.5);
+                drawJoint(cC1.x, cC1.y, false, 4.5);
+                drawJoint(cB2.x, cB2.y, false, 4.5);
+                drawJoint(cC2.x, cC2.y, false, 4.5);
+
+                drawLabel('B', cB1.x - 14 * s, cB1.y + 10 * s, { fontSize: 15, sub: '1', color: '#475569' });
+                drawLabel('C', cC1.x - 4 * s, cC1.y + 16 * s, { fontSize: 15, sub: '1', color: '#475569' });
+                drawLabel('B', cB2.x + 12 * s, cB2.y + 12 * s, { fontSize: 15, sub: '2', color: '#475569' });
+                drawLabel('C', cC2.x + 16 * s, cC2.y - 8 * s, { fontSize: 15, sub: '2', color: '#475569' });
+            }
+
+            // 2. 繪製機架斜線陰影
+            drawGroundHatching(cA.x, cA.y, cD.x, cD.y);
+
+            // 3. 繪製四根連桿 (搭配圖例色彩識別，同時保持清晰線條)
+            // 桿 1: 連心線 (機架 AD)
+            drawLink(cA.x, cA.y, cD.x, cD.y, '#1e293b', 4.5);
+            // 桿 2: 曲軸 (AB)
+            drawLink(cA.x, cA.y, cB.x, cB.y, '#2563eb', 4.8);
+            // 桿 3: 浮桿 (連接桿 BC)
+            drawLink(cB.x, cB.y, cC.x, cC.y, '#059669', 4.8);
+            // 桿 4: 搖桿 (CD)
+            drawLink(cC.x, cC.y, cD.x, cD.y, '#d97706', 4.8);
+
+            // 4. 繪製四個主要關節節點 A, B, C, D
+            drawJoint(cA.x, cA.y, true, 6.5);
+            drawJoint(cD.x, cD.y, true, 6.5);
+            drawJoint(cB.x, cB.y, false, 5.5);
+            drawJoint(cC.x, cC.y, false, 5.5);
+
+            // 5. 繪製桿件編號 (1, 2, 3, 4) 與關節字母 (A, B, C, D)
+            // 桿 1 標籤
+            drawLabel('1', (cA.x + cD.x) / 2, cA.y + 26 * s, { fontSize: 17, bold: true, color: '#1e293b' });
+            
+            // 桿 2 標籤 (動態跟隨曲軸中點外側)
+            const mid2X = (cA.x + cB.x) / 2;
+            const mid2Y = (cA.y + cB.y) / 2;
+            const norm2X = -(cB.y - cA.y) / (ratios.L2 * s);
+            const norm2Y = (cB.x - cA.x) / (ratios.L2 * s);
+            drawLabel('2', mid2X - norm2X * 16 * s, mid2Y - norm2Y * 16 * s, { fontSize: 17, bold: true, color: '#1d4ed8' });
+
+            // 桿 3 標籤 (動態跟隨浮桿中點上方)
+            const mid3X = (cB.x + cC.x) / 2;
+            const mid3Y = (cB.y + cC.y) / 2;
+            const len3 = Math.hypot(cC.x - cB.x, cC.y - cB.y);
+            const norm3X = (cC.y - cB.y) / len3;
+            const norm3Y = -(cC.x - cB.x) / len3;
+            drawLabel('3', mid3X + norm3X * 18 * s, mid3Y + norm3Y * 18 * s, { fontSize: 17, bold: true, color: '#047857' });
+
+            // 桿 4 標籤 (動態跟隨搖桿中點右側)
+            const mid4X = (cC.x + cD.x) / 2;
+            const mid4Y = (cC.y + cD.y) / 2;
+            const len4 = Math.hypot(cC.x - cD.x, cC.y - cD.y);
+            const norm4X = -(cC.y - cD.y) / len4;
+            const norm4Y = (cC.x - cD.x) / len4;
+            drawLabel('4', mid4X + norm4X * 18 * s, mid4Y + norm4Y * 18 * s, { fontSize: 17, bold: true, color: '#b45309' });
+
+            // 關節字母標籤 A, B, C, D
+            drawLabel('A', cA.x, cA.y + 24 * s, { fontSize: 18, bold: true });
+            drawLabel('D', cD.x, cD.y + 24 * s, { fontSize: 18, bold: true });
+            
+            // B 與 C 標籤向外側偏移避免遮擋連桿
+            const dirBX = (cB.x - cA.x) / (ratios.L2 * s);
+            const dirBY = (cB.y - cA.y) / (ratios.L2 * s);
+            drawLabel('B', cB.x + dirBX * 20 * s, cB.y + dirBY * 20 * s, { fontSize: 18, bold: true });
+
+            const dirCX = (cC.x - cD.x) / (ratios.L4 * s);
+            const dirCY = (cC.y - cD.y) / (ratios.L4 * s);
+            drawLabel('C', cC.x + dirCX * 20 * s, cC.y + dirCY * 20 * s, { fontSize: 18, bold: true });
+
+            // 6. 更新右側即時參數顯示
+            let deg2 = Math.round(((state.theta2 * 180) / Math.PI) % 360);
+            if (deg2 < 0) deg2 += 360;
+            
+            // 計算搖桿角度 (相對於水平向右方向)
+            let deg4 = Math.round((-Math.atan2(C.y - D.y, C.x - D.x) * 180) / Math.PI);
+            if (deg4 < 0) deg4 += 360;
+
+            document.getElementById('angleCrank').textContent = `${deg2}°`;
+            document.getElementById('angleRocker').textContent = `${deg4}°`;
+        }
+
+        /**
+         * 動畫時間推進迴圈
+         */
+        let lastTime = 0;
+        function animate(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const dt = (timestamp - lastTime) / 1000;
+            lastTime = timestamp;
+
+            if (state.isPlaying && !state.isDragging) {
+                // 角速度基礎值為 1.4 rad/s
+                state.theta2 += state.direction * 1.4 * state.speed * dt;
+            }
+
+            render();
+            requestAnimationFrame(animate);
+        }
+
+        // --- 互動控制事件綁定 ---
+
+        // 1. 播放 / 暫停按鈕
+        const btnPlayPause = document.getElementById('btnPlayPause');
+        const iconPause = document.getElementById('iconPause');
+        const iconPlay = document.getElementById('iconPlay');
+        const textPlayPause = document.getElementById('textPlayPause');
+        const statusDot = document.getElementById('statusDot');
+        const statusText = document.getElementById('statusText');
+
+        function updatePlayUI() {
+            if (state.isPlaying) {
+                iconPause.classList.remove('hidden');
+                iconPlay.classList.add('hidden');
+                textPlayPause.textContent = '暫停';
+                statusDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse';
+                statusText.textContent = '運轉中 (曲柄搖桿機構)';
+            } else {
+                iconPause.classList.add('hidden');
+                iconPlay.classList.remove('hidden');
+                textPlayPause.textContent = '播放';
+                statusDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500';
+                statusText.textContent = '已暫停 (可手動拖曳)';
+            }
+        }
+
+        btnPlayPause.addEventListener('click', () => {
+            state.isPlaying = !state.isPlaying;
+            updatePlayUI();
+        });
+
+        // 2. 反轉方向按鈕
+        document.getElementById('btnReverse').addEventListener('click', () => {
+            state.direction *= -1;
+        });
+
+        // 3. 顯示 / 隱藏極限輔助線按鈕
+        const btnToggleGuides = document.getElementById('btnToggleGuides');
+        btnToggleGuides.addEventListener('click', () => {
+            state.showGuides = !state.showGuides;
+            btnToggleGuides.textContent = state.showGuides 
+                ? '📐 隱藏極限輔助線 (B₁C₁ / B₂C₂)' 
+                : '📐 顯示極限輔助線 (B₁C₁ / B₂C₂)';
+        });
+
+        // 4. 速度調整滑桿
+        const speedSlider = document.getElementById('speedSlider');
+        const speedValue = document.getElementById('speedValue');
+        speedSlider.addEventListener('input', (e) => {
+            state.speed = parseFloat(e.target.value);
+            speedValue.textContent = `${state.speed.toFixed(1)}x`;
+        });
+
+        // 5. 滑鼠與觸控手動拖曳曲軸功能
+        function getPointerPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            return {
+                x: clientX - rect.left,
+                y: clientY - rect.top
+            };
+        }
+
+        function handlePointerDown(e) {
+            const pos = getPointerPos(e);
+            const cBx = state.originX + ratios.L2 * Math.cos(state.theta2) * state.scale;
+            const cBy = state.originY - ratios.L2 * Math.sin(state.theta2) * state.scale;
+
+            // 檢查點擊位置是否靠近曲軸圓周或 B 點
+            const distToB = Math.hypot(pos.x - cBx, pos.y - cBy);
+            const distToA = Math.hypot(pos.x - state.originX, pos.y - state.originY);
+            const crankRadius = ratios.L2 * state.scale;
+
+            if (distToB < 35 || Math.abs(distToA - crankRadius) < 25) {
+                state.isDragging = true;
+                updateCrankAngleFromPointer(pos);
+            }
+        }
+
+        function handlePointerMove(e) {
+            if (!state.isDragging) return;
+            e.preventDefault();
+            const pos = getPointerPos(e);
+            updateCrankAngleFromPointer(pos);
+        }
+
+        function handlePointerUp() {
+            state.isDragging = false;
+        }
+
+        function updateCrankAngleFromPointer(pos) {
+            const dx = pos.x - state.originX;
+            const dy = -(pos.y - state.originY); // 轉回數學座標系 Y 軸向上為正
+            state.theta2 = Math.atan2(dy, dx);
+        }
+
+        canvas.addEventListener('mousedown', handlePointerDown);
+        window.addEventListener('mousemove', handlePointerMove);
+        window.addEventListener('mouseup', handlePointerUp);
+
+        canvas.addEventListener('touchstart', handlePointerDown, { passive: false });
+        window.addEventListener('touchmove', handlePointerMove, { passive: false });
+        window.addEventListener('touchend', handlePointerUp);
+
+        // 視窗大小改變時自動重新計算版面
+        window.addEventListener('resize', resizeCanvas);
+
+        // 初始化執行
+        window.onload = function () {
+            calculateExtremePositions();
+            resizeCanvas();
+            updatePlayUI();
+            requestAnimationFrame(animate);
+        };
+    </script>
+</body>
+</html>

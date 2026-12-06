@@ -1,0 +1,1849 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tamiya 70093 三速曲軸齒輪箱 — 剖面軸向與動態拆解模擬器</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    body {
+      margin: 0;
+      overflow: hidden;
+      background-color: #eef2f6;
+      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+      color: #0f172a;
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.35); border-radius: 9999px; }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      background: #cbd5e1;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #e85d04;
+      cursor: pointer;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.32);
+      transition: transform 0.12s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.16);
+    }
+
+    .callout-tag {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      pointer-events: auto;
+      cursor: pointer;
+      transition: opacity 0.2s ease, transform 0.16s ease;
+      white-space: nowrap;
+    }
+    .callout-tag:hover {
+      transform: translate(-50%, -50%) scale(1.06);
+      z-index: 40;
+    }
+
+    #virtual-cursor {
+      position: fixed;
+      width: 26px;
+      height: 26px;
+      pointer-events: none;
+      z-index: 100;
+      transition: opacity 0.3s ease;
+      filter: drop-shadow(0 4px 8px rgba(15, 23, 42, 0.3));
+    }
+    .cursor-ring {
+      position: absolute;
+      top: -6px;
+      left: -6px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid #e85d04;
+      opacity: 0;
+      transform: scale(0.5);
+    }
+    .cursor-click .cursor-ring {
+      animation: pulseClick 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes pulseClick {
+      0% { opacity: 0.95; transform: scale(0.4); }
+      100% { opacity: 0; transform: scale(1.85); }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+
+  <!-- 3D Viewport -->
+  <div id="canvas-container" class="fixed inset-0 z-0"></div>
+
+  <!-- SVG Leader Lines Overlay -->
+  <svg id="leader-svg" class="fixed inset-0 w-full h-full pointer-events-none z-10"></svg>
+
+  <!-- 3D Callout Labels Layer -->
+  <div id="labels-layer" class="fixed inset-0 pointer-events-none z-20 overflow-hidden"></div>
+
+  <!-- Virtual Auto-Tour Cursor -->
+  <div id="virtual-cursor" class="opacity-0" style="left: 50vw; top: 50vh;">
+    <div class="cursor-ring"></div>
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+      <path d="M4 2L20 11.5L12.5 14L9.5 21.5L4 2Z" fill="#e85d04" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/>
+    </svg>
+    <div id="cursor-caption" class="ml-5 -mt-1 px-2.5 py-1 rounded-lg bg-slate-900/92 text-white text-[11px] font-medium shadow-md whitespace-nowrap hidden"></div>
+  </div>
+
+  <!-- Top Header & Global Toggles -->
+  <header class="fixed top-3 left-3 right-3 z-30 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <div class="pointer-events-auto bg-white/92 backdrop-blur-md border border-slate-200/90 shadow-sm rounded-2xl px-4 py-2.5 flex items-center gap-3">
+      <div class="w-2.5 h-8 rounded-full bg-[#e85d04]"></div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-sm sm:text-base font-bold tracking-tight text-slate-900">TAMIYA 70093 三速曲軸齒輪箱</h1>
+          <span class="hidden sm:inline-block px-2 py-0.5 text-[11px] font-semibold rounded-md bg-orange-100 text-orange-800 border border-orange-200">ITEM 70093 · ZERO-COLLISION AXIAL SLICE</span>
+        </div>
+        <p class="text-[11px] text-slate-500">m=0.5 雙軸中心距 13.5mm · 三切片軸向分層嚙合 · 相位鎖定無穿模</p>
+      </div>
+    </div>
+
+    <div class="pointer-events-auto flex flex-wrap items-center gap-1.5 bg-white/92 backdrop-blur-md border border-slate-200/90 shadow-sm rounded-2xl p-1.5">
+      <button id="btn-autotour" class="px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition bg-[#e85d04] text-white shadow-sm">
+        <span class="w-2 h-2 rounded-full bg-white animate-ping"></span>
+        <span>自動導覽 Auto Tour</span>
+      </button>
+      <button id="btn-labels" class="px-3 py-1.5 rounded-xl text-xs font-semibold transition bg-slate-100 text-slate-800 hover:bg-slate-200 border border-slate-200">
+        零件名稱與齒輪比: 開
+      </button>
+      <button id="btn-housing" class="px-3 py-1.5 rounded-xl text-xs font-semibold transition bg-slate-100 text-slate-800 hover:bg-slate-200 border border-slate-200">
+        膠殼 M2/M3: 剖面透視
+      </button>
+    </div>
+  </header>
+
+  <!-- Left Control & Live Telemetry Console -->
+  <aside class="fixed top-20 left-3 z-30 w-72 sm:w-80 max-h-[calc(100vh-11rem)] overflow-y-auto pointer-events-auto bg-white/92 backdrop-blur-md border border-slate-200/90 shadow-lg rounded-2xl p-3.5 flex flex-col gap-3">
+    
+    <!-- 4-Stage Sequential Exploded View (Outside-to-Inside) -->
+    <div>
+      <div class="flex items-center justify-between mb-1">
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-[#e85d04]"></span>
+          由外到內循序拆解 (Exploded View)
+        </span>
+        <span id="explode-pct" class="mono text-xs font-bold text-[#e85d04]">0% (已組合)</span>
+      </div>
+      <input id="slider-explode" type="range" min="0" max="1" step="0.002" value="0" class="w-full mb-2" />
+      
+      <!-- 4 Discrete Mechanical Disassembly Stage Buttons -->
+      <div class="grid grid-cols-2 gap-1.5 mb-2">
+        <button data-stage="1" class="stage-btn py-1.5 px-2 rounded-xl text-left border border-slate-200 bg-slate-50 hover:bg-orange-50 hover:border-orange-300 transition">
+          <div class="text-[10px] font-bold text-[#e85d04]">1. 外殼 / 曲軸臂 (25%)</div>
+          <div class="text-[10px] text-slate-600 truncate">曲軸臂 · 膠殼 M2/M3</div>
+        </button>
+        <button data-stage="2" class="stage-btn py-1.5 px-2 rounded-xl text-left border border-slate-200 bg-slate-50 hover:bg-orange-50 hover:border-orange-300 transition">
+          <div class="text-[10px] font-bold text-[#e85d04]">2. 連接件 / 軸套 (50%)</div>
+          <div class="text-[10px] text-slate-600 truncate">3×12螺絲 · 機米螺絲 · 軸套</div>
+        </button>
+        <button data-stage="3" class="stage-btn py-1.5 px-2 rounded-xl text-left border border-slate-200 bg-slate-50 hover:bg-orange-50 hover:border-orange-300 transition">
+          <div class="text-[10px] font-bold text-[#e85d04]">3. 傳動齒輪組 (75%)</div>
+          <div class="text-[10px] text-slate-600 truncate">G3 / G2_2 / G2_1 / G1 · 雙軸</div>
+        </button>
+        <button data-stage="4" class="stage-btn py-1.5 px-2 rounded-xl text-left border border-slate-200 bg-slate-50 hover:bg-orange-50 hover:border-orange-300 transition">
+          <div class="text-[10px] font-bold text-[#e85d04]">4. 核心電機 (100%)</div>
+          <div class="text-[10px] text-slate-600 truncate">FA-130 馬達 · 8T 小齒輪</div>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-1.5">
+        <button id="btn-assemble" class="py-1.5 px-2.5 rounded-xl text-xs font-semibold bg-slate-800 text-white hover:bg-slate-700 transition shadow-sm">
+          完全組合 (0%)
+        </button>
+        <button id="btn-explode" class="py-1.5 px-2.5 rounded-xl text-xs font-semibold bg-[#e85d04] text-white hover:bg-orange-600 transition shadow-sm">
+          全機爆炸拆解 (100%)
+        </button>
+      </div>
+    </div>
+
+    <hr class="border-slate-200/80" />
+
+    <!-- 3-Speed Gear Ratio Selector (With Physical Shaft Relocation & Spacer / Parts Tray) -->
+    <div>
+      <div class="flex items-center justify-between mb-1.5">
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-800">三段減速比與軸向配置</span>
+        <span id="ratio-badge" class="mono text-xs font-bold text-orange-800 bg-orange-100 px-2 py-0.5 rounded-md border border-orange-200">203.7 : 1</span>
+      </div>
+      <div class="grid grid-cols-3 gap-1.5">
+        <button data-gear="low" class="gear-btn py-1.5 px-1.5 rounded-xl text-center border transition bg-[#e85d04] text-white border-orange-600 shadow-sm">
+          <div class="text-[11px] font-bold">低速 LOW</div>
+          <div class="mono text-[10px] opacity-95">203.7:1</div>
+        </button>
+        <button data-gear="med" class="gear-btn py-1.5 px-1.5 rounded-xl text-center border transition bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100">
+          <div class="text-[11px] font-bold">中速 MID</div>
+          <div class="mono text-[10px] opacity-75">58.2:1</div>
+        </button>
+        <button data-gear="high" class="gear-btn py-1.5 px-1.5 rounded-xl text-center border transition bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100">
+          <div class="text-[11px] font-bold">高速 HIGH</div>
+          <div class="mono text-[10px] opacity-75">16.6:1</div>
+        </button>
+      </div>
+      <p id="gear-path-desc" class="text-[11px] text-slate-600 mt-1.5 leading-relaxed bg-slate-50 p-2 rounded-lg border border-slate-200/70">
+        低速 (203.7:1)：8T(X=+6.5) → G1(38T/12T) → G2_1(X=+4.0/-0.5) → G2_2(X=-0.5/-4.2) → G3(X=-4.2 上軸輸出)
+      </p>
+    </div>
+
+    <hr class="border-slate-200/80" />
+
+    <!-- Motor Throttle / RPM -->
+    <div>
+      <div class="flex items-center justify-between mb-1">
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-800">FA-130 馬達輸入轉速</span>
+        <span id="motor-rpm-val" class="mono text-xs font-bold text-slate-900">6,000 RPM</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btn-play" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 flex items-center justify-center text-slate-800 font-bold text-xs shrink-0" title="暫停/運轉">
+          ❚❚
+        </button>
+        <input id="slider-rpm" type="range" min="0" max="12000" step="100" value="6000" class="w-full" />
+      </div>
+    </div>
+
+    <!-- Live Kinematics Telemetry -->
+    <div class="bg-slate-900 text-slate-100 rounded-xl p-3 flex flex-col gap-2">
+      <div class="flex items-center justify-between text-[10px] uppercase tracking-wider text-slate-400">
+        <span>即時運動學遙測 (LIVE KINEMATICS)</span>
+        <span class="text-emerald-400 font-semibold">● 3-SLICE CLEARANCE</span>
+      </div>
+      <div class="grid grid-cols-2 gap-1.5">
+        <div class="bg-slate-800/90 rounded-lg p-2">
+          <div class="text-[10px] text-slate-400">曲軸輸出轉速</div>
+          <div id="tel-out-rpm" class="mono text-sm font-bold text-amber-400">29.5 RPM</div>
+        </div>
+        <div class="bg-slate-800/90 rounded-lg p-2">
+          <div class="text-[10px] text-slate-400">總減速比</div>
+          <div id="tel-ratio" class="mono text-sm font-bold text-sky-400">203.7 : 1</div>
+        </div>
+        <div class="bg-slate-800/90 rounded-lg p-2">
+          <div class="text-[10px] text-slate-400">輸出扭矩倍率</div>
+          <div id="tel-torque" class="mono text-xs font-bold text-orange-400">203.7× (158.9 mN·m)</div>
+        </div>
+        <div class="bg-slate-800/90 rounded-lg p-2">
+          <div class="text-[10px] text-slate-400">長六角輸出軸位</div>
+          <div id="tel-shaft-pos" class="mono text-xs font-bold text-emerald-400">上軸 Axis B (Y=+13.5)</div>
+        </div>
+      </div>
+
+      <!-- Stage Speed Bars -->
+      <div class="mt-0.5 flex flex-col gap-1.5 text-[10px]">
+        <div>
+          <div class="flex justify-between text-slate-400 mb-0.5">
+            <span>Slice 1: 8T 小齒輪 → G1 38T 皇冠齒 (4.75:1)</span>
+            <span id="stage1-rpm" class="mono text-slate-200">1263 RPM</span>
+          </div>
+          <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+            <div id="bar-s1" class="h-full bg-sky-400 rounded-full" style="width: 45%"></div>
+          </div>
+        </div>
+        <div>
+          <div class="flex justify-between text-slate-400 mb-0.5">
+            <span>Slice 2: G2 42T/12T 加長齒輪筒 (3.50:1/級)</span>
+            <span id="stage2-rpm" class="mono text-slate-200">361 RPM</span>
+          </div>
+          <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+            <div id="bar-s2" class="h-full bg-amber-400 rounded-full" style="width: 24%"></div>
+          </div>
+        </div>
+        <div>
+          <div class="flex justify-between text-slate-400 mb-0.5">
+            <span>Slice 3: G3 42T 軸環齒輪與曲軸臂輸出</span>
+            <span id="stage3-rpm" class="mono text-slate-200">29.5 RPM</span>
+          </div>
+          <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+            <div id="bar-s3" class="h-full bg-[#e85d04] rounded-full" style="width: 12%"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Bottom Camera Presets -->
+  <nav class="fixed bottom-3 left-3 right-3 z-30 flex justify-center pointer-events-none">
+    <div class="pointer-events-auto max-w-full overflow-x-auto bg-white/92 backdrop-blur-md border border-slate-200/90 shadow-lg rounded-2xl p-1.5 flex items-center gap-1.5">
+      <button data-focus="isometric" class="focus-btn px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition bg-slate-900 text-white shadow-sm">
+        1. 整體總覽 (3/4 Isometric)
+      </button>
+      <button data-focus="cutaway" class="focus-btn px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition text-slate-700 hover:bg-slate-100">
+        2. 剖面軸向透視 (對照參考圖 c7c144)
+      </button>
+      <button data-focus="crown" class="focus-btn px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition text-slate-700 hover:bg-slate-100">
+        3. 皇冠齒嚙合特寫 (8T ↔ 38T Crown)
+      </button>
+      <button data-focus="exploded" class="focus-btn px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition text-slate-700 hover:bg-slate-100">
+        4. 爆炸拆解全覽 (Exploded)
+      </button>
+    </div>
+  </nav>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================================
+    // 1. EXACT AXIAL SLICING & KINEMATICS (STRICTLY MATCHING image_c7c144.png)
+    // =========================================================================
+    // Coordinate System (1 unit = 1 mm, centered at gearbox midpoint):
+    //   X-axis: Horizontal Transmission Shaft Axis (-X = Left / M3 side, +X = Right / M2 side)
+    //     Inner cavity walls at X = -10.5 mm and X = +10.5 mm.
+    //   Y-axis: Vertical Axis:
+    //     * Bottom Axis A: Y = 0.0 mm, Z = 0.0 mm
+    //     * Top Axis B:    Y = +13.5 mm, Z = 0.0 mm (exact center distance a = m*(12+42)/2 = 13.5 mm)
+    //   Z-axis: Motor Axis M: X = +6.5 mm, Y = 0.0 mm, extending along +Z!
+    //
+    // Dedicated Non-Overlapping Axial Slices along X (from image_c7c144.png):
+    //   - Slice 1 (Right, X = +4.0 to +8.2 mm):
+    //       * Motor 8T Pinion at (X = +6.5 mm, Y = 0, Z = +9.5 mm)
+    //       * G1 (Axis A): 38T Crown ring centered at X = +6.8 mm (teeth facing +Z at X = +6.5..+8.2 mm),
+    //         integral 12T Spur Pinion extending left across X = +2.5 to +5.4 mm.
+    //       * G2_1 (Axis B): 42T Spur Wheel centered at X = +4.0 mm (thickness 2.4 mm -> X = +2.8..+5.2 mm),
+    //         meshing cleanly with G1's 12T pinion!
+    //         G2_1's long 12T Pinion Barrel extends left from X = -2.5 to +2.8 mm!
+    //   - Slice 2 (Middle-Left, X = -2.5 to +0.7 mm):
+    //       * G2_2 (Axis A): 42T Spur Wheel centered at X = -0.5 mm (thickness 2.4 mm -> X = -1.7..+0.7 mm),
+    //         meshing cleanly with G2_1's extended 12T barrel!
+    //         Axial clearance between G2_2 42T (right face X=+0.7) and G1 38T crown (left face X=+5.4) = 4.7 mm!
+    //         G2_2's 12T Spur Pinion extends left from X = -6.0 to -1.7 mm.
+    //   - Slice 3 (Left, X = -7.5 to -3.0 mm):
+    //       * G3 (Axis B in Low/High, Axis A in Mid): 42T Spur Wheel centered at X = -4.2 mm (thickness 2.4 mm -> X = -5.4..-3.0 mm),
+    //         meshing cleanly with G2_2's 12T pinion (Low) or G2_1's 12T barrel (Mid)!
+    //       * Hex Shaft Collar at X = -7.5 to -5.4 mm (center X = -6.45 mm) with radial Grub Screw!
+
+    const M = 0.5;
+    const Y_AXIS_A = 0.0;
+    const Y_AXIS_B = 13.5;
+
+    const SPECS = {
+      m: M,
+      zPinion: 8,
+      zCrown: 38,
+      zSmall: 12,
+      zLarge: 42,
+      rPinion: (M * 8) / 2,   // 2.0 mm
+      rCrown: (M * 38) / 2,   // 9.5 mm
+      rSmall: (M * 12) / 2,   // 3.0 mm
+      rLarge: (M * 42) / 2,   // 10.5 mm
+      centerDist: Y_AXIS_B - Y_AXIS_A, // 13.5 mm
+      motorX: +5.35,          // Motor Axis M X-coordinate aligned with G1 crown tooth valley
+      motorBaseTorque_mNm: 0.78
+    };
+
+    const SLICE_X = {
+      motorX: +5.35,
+      g1Crown: +6.8,     // G1 38T Crown ring center (backing rim on +X, 38 crown teeth projecting toward -X)
+      g2_1_42: +3.6,     // Slice 1: G2_1 42T wheel center
+      g2_2_42: -0.5,     // Slice 2: G2_2 42T wheel center
+      g3_42:   -4.2,     // Slice 3: G3 42T wheel center (Low & Mid)
+      g3_high: +3.6,     // High speed: G3 shifts to X = +3.6 mm to mesh directly with G1 12T
+      collar:  -6.45,    // Hex Shaft Collar center (X = -7.5 to -5.4 mm)
+      spacer:  -2.0,     // Grey plastic spacer sleeve in High Speed (X = -6.5 to +2.5 mm)
+      bushingL: -9.5,    // Left inner bushing
+      eyeletL: -12.2,    // Left housing boss eyelet
+      eyeletR: +12.2,    // Right housing boss eyelet
+      m3Left:  -12.5,    // Left Housing Half M3 (inner wall at X = -10.5 mm)
+      m2Right: +12.5,    // Right Housing Half M2 (inner wall at X = +10.5 mm)
+      crankL:  -46.0,
+      crankR:  +46.0
+    };
+
+    // Auxiliary Parts Tray (to the front-right of the gearbox) so unused parts never vanish or pop out of thin air
+    const TRAY_POS = {
+      slot1: new THREE.Vector3(38, -16.2, 22),
+      slot2: new THREE.Vector3(56, -16.2, 22),
+      slot3: new THREE.Vector3(47, -16.2, 34)
+    };
+
+    const GEAR_MODES = {
+      low: {
+        name: '低速 LOW',
+        ratio: (38 / 8) * (42 / 12) * (42 / 12) * (42 / 12), // 203.664
+        outputY: Y_AXIS_B,
+        shaftLabel: '上軸 Axis B (Y=+13.5mm)',
+        desc: '低速 (203.7:1)：8T(X=+6.5) → G1(38T/12T) → G2_1(X=+4.0/-0.5) → G2_2(X=-0.5/-4.2) → G3(X=-4.2 上軸輸出)'
+      },
+      med: {
+        name: '中速 MID',
+        ratio: (38 / 8) * (42 / 12) * (42 / 12), // 58.189
+        outputY: Y_AXIS_A,
+        shaftLabel: '下軸 Axis A (Y=0.0mm 軸位移動)',
+        desc: '中速 (58.2:1)：長六角輸出軸移至下軸 Axis A！8T → G1 → G2_1(上軸) → G3(X=-4.2 下軸輸出)，G2_2 停放托盤'
+      },
+      high: {
+        name: '高速 HIGH',
+        ratio: (38 / 8) * (42 / 12), // 16.625
+        outputY: Y_AXIS_B,
+        shaftLabel: '上軸 Axis B (Y=+13.5mm + 灰色墊套)',
+        desc: '高速 (16.6:1)：G3 移至 X=+4.0mm 與 G1 12T 直接嚙合，左側裝入灰色墊套，G2_1 與 G2_2 停放托盤'
+      }
+    };
+
+    const SIM = {
+      thetaMotor: 0,           // Single driving input variable (radians)
+      motorRPM: 6000,
+      paused: false,
+      gearMode: 'low',
+      explodeTarget: 0,
+      explodeCurrent: 0,
+      housingMode: 'cutaway',  // 'cutaway' | 'solid' | 'hidden'
+      showLabels: true,
+      focusTarget: 'isometric',
+      autoTour: true,
+      lastUserInputTime: 0,
+      tourTime: 0,
+      lastTourStepIndex: -1
+    };
+
+    // Exact phase-locked kinematic solver:
+    // Every meshing pair has an exact half-tooth phase offset so teeth interlock cleanly in valleys at all angles!
+    function computeKinematics(thetaM, modeKey, motorRpm) {
+      const rCrown = SPECS.zCrown / SPECS.zPinion; // 4.75
+      const rStage = SPECS.zLarge / SPECS.zSmall;  // 3.50
+      const valleyOffsetCrown = Math.PI / SPECS.zCrown; // Exact half-tooth phase offset for 38T crown gear
+      const valleyOffset42 = Math.PI / SPECS.zLarge;    // Exact half-tooth offset for 42T driven gear
+
+      // 1. Motor 8T pinion rotates around +Z axis (Axis M at X = +5.2 mm)
+      const thetaPinion = thetaM;
+
+      // 2. G1 (38T Crown facing -X + 12T Spur) on Axis A: -(8/38) * theta_m + half-tooth phase lock
+      const thetaG1 = -(SPECS.zPinion / SPECS.zCrown) * thetaPinion + valleyOffsetCrown;
+
+      // 3. G2_1 (42T/12T) on Axis B: +(8/38)*(12/42) * theta_m
+      const thetaG2_1 = -(thetaG1 / rStage) + valleyOffset42;
+
+      // 4. G2_2 (42T/12T) on Axis A: -(8/38)*(12/42)^2 * theta_m
+      const thetaG2_2 = -(thetaG2_1 / rStage) + valleyOffset42;
+
+      // 5. G3 (42T Output Hub Gear) driven by active gear train
+      let thetaG3;
+      if (modeKey === 'low') {
+        thetaG3 = -(thetaG2_2 / rStage) + valleyOffset42;
+      } else if (modeKey === 'med') {
+        thetaG3 = -(thetaG2_1 / rStage) + valleyOffset42;
+      } else {
+        thetaG3 = -(thetaG1 / rStage) + valleyOffset42;
+      }
+
+      const activeRatio = GEAR_MODES[modeKey].ratio;
+      const g1RPM = motorRpm / rCrown;
+      const g2aRPM = g1RPM / rStage;
+      const outputRPM = motorRpm / activeRatio;
+      const outputTorque = SPECS.motorBaseTorque_mNm * activeRatio;
+
+      return {
+        thetaPinion,
+        thetaG1,
+        thetaG2_1,
+        thetaG2_2,
+        thetaG3,
+        activeRatio,
+        g1RPM,
+        g2aRPM,
+        outputRPM,
+        outputTorque
+      };
+    }
+
+    // =========================================================================
+    // 2. THREE.JS SCENE, STUDIO LIGHTING & PBR MATERIALS
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#eef2f6');
+    scene.fog = new THREE.Fog('#eef2f6', 180, 420);
+
+    const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.5, 1000);
+    camera.position.set(-68, 48, 84);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.target.set(0, 6.5, 6);
+    controls.minDistance = 18;
+    controls.maxDistance = 260;
+
+    // Studio Lighting (Balanced Key, Fill, Rim & Ground Bounce)
+    const hemiLight = new THREE.HemisphereLight('#ffffff', '#cbd5e1', 0.95);
+    hemiLight.position.set(0, 80, 0);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight('#fff8eb', 1.45);
+    dirLight.position.set(-45, 85, 65);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(2048, 2048);
+    dirLight.shadow.camera.near = 10;
+    dirLight.shadow.camera.far = 250;
+    const d = 85;
+    dirLight.shadow.camera.left = -d;
+    dirLight.shadow.camera.right = d;
+    dirLight.shadow.camera.top = d;
+    dirLight.shadow.camera.bottom = -d;
+    dirLight.shadow.bias = -0.0005;
+    scene.add(dirLight);
+
+    const rimLight = new THREE.DirectionalLight('#e0f2fe', 0.65);
+    rimLight.position.set(60, -25, -60);
+    scene.add(rimLight);
+
+    // Subtle Studio Floor Grid & Shadow Catcher
+    const gridHelper = new THREE.GridHelper(240, 24, '#cbd5e1', '#e2e8f0');
+    gridHelper.position.y = -18.0;
+    scene.add(gridHelper);
+
+    const floorPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(320, 320),
+      new THREE.ShadowMaterial({ opacity: 0.12, polygonOffset: true, polygonOffsetFactor: 1 })
+    );
+    floorPlane.rotation.x = -Math.PI / 2;
+    floorPlane.position.y = -18.02;
+    floorPlane.receiveShadow = true;
+    scene.add(floorPlane);
+
+    // PBR Materials matching Tamiya 70093 POM Gears, Brass Hardware & Smoke-Grey ABS Shell
+    const MAT = {
+      gearYellow: new THREE.MeshStandardMaterial({
+        color: '#eab308',
+        roughness: 0.36,
+        metalness: 0.08
+      }),
+      gearAccent: new THREE.MeshStandardMaterial({
+        color: '#f59e0b',
+        roughness: 0.32,
+        metalness: 0.12
+      }),
+      brass: new THREE.MeshStandardMaterial({
+        color: '#d97706',
+        roughness: 0.28,
+        metalness: 0.78
+      }),
+      steel: new THREE.MeshStandardMaterial({
+        color: '#cbd5e1',
+        roughness: 0.26,
+        metalness: 0.85
+      }),
+      pinionWhite: new THREE.MeshStandardMaterial({
+        color: '#f8fafc',
+        roughness: 0.32,
+        metalness: 0.04
+      }),
+      grubDark: new THREE.MeshStandardMaterial({
+        color: '#1e293b',
+        roughness: 0.35,
+        metalness: 0.75
+      }),
+      motorEndbell: new THREE.MeshStandardMaterial({
+        color: '#1d5fa7',
+        roughness: 0.45,
+        metalness: 0.10
+      }),
+      spacerGrey: new THREE.MeshStandardMaterial({
+        color: '#64748b',
+        roughness: 0.48,
+        metalness: 0.05
+      }),
+      bushingNylon: new THREE.MeshStandardMaterial({
+        color: '#f8fafc',
+        roughness: 0.42,
+        metalness: 0.02
+      }),
+      housingCutaway: new THREE.MeshPhysicalMaterial({
+        color: '#64748b',
+        roughness: 0.32,
+        metalness: 0.05,
+        transparent: true,
+        opacity: 0.32,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      }),
+      housingSolid: new THREE.MeshStandardMaterial({
+        color: '#64748b',
+        roughness: 0.44,
+        metalness: 0.08
+      }),
+      housingEdge: new THREE.LineBasicMaterial({
+        color: '#334155',
+        transparent: true,
+        opacity: 0.48
+      }),
+      guideLine: new THREE.LineDashedMaterial({
+        color: '#e85d04',
+        dashSize: 2.2,
+        gapSize: 1.4,
+        transparent: true,
+        opacity: 0.85
+      })
+    };
+
+    // =========================================================================
+    // 3. PROCEDURAL PRECISION GEAR & MECHANICAL PART BUILDERS
+    // =========================================================================
+    // Extruded involute-profile spur gear aligned along X-axis
+    function createSpurGearX(teeth, mod, thickness, boreRadius, hexBore = false, spoked = false) {
+      const rPitch = (mod * teeth) / 2;
+      const rAddendum = rPitch + mod * 0.85;
+      const rDedendum = Math.max(boreRadius + 0.35, rPitch - mod * 1.15);
+
+      const shape = new THREE.Shape();
+      const step = (Math.PI * 2) / teeth;
+
+      for (let i = 0; i < teeth; i++) {
+        const a0 = i * step;
+        const a1 = a0 + step * 0.18;
+        const a2 = a0 + step * 0.32;
+        const a3 = a0 + step * 0.62;
+        const a4 = a0 + step * 0.76;
+
+        const p0x = Math.cos(a0) * rDedendum, p0y = Math.sin(a0) * rDedendum;
+        if (i === 0) shape.moveTo(p0x, p0y);
+        else shape.lineTo(p0x, p0y);
+
+        shape.lineTo(Math.cos(a1) * rDedendum, Math.sin(a1) * rDedendum);
+        shape.lineTo(Math.cos(a2) * rAddendum, Math.sin(a2) * rAddendum);
+        shape.lineTo(Math.cos(a3) * rAddendum, Math.sin(a3) * rAddendum);
+        shape.lineTo(Math.cos(a4) * rDedendum, Math.sin(a4) * rDedendum);
+      }
+      shape.closePath();
+
+      // Center Bore (Hexagonal for output shaft or round for free-spinning compound gears)
+      const hole = new THREE.Path();
+      if (hexBore) {
+        for (let k = 0; k < 6; k++) {
+          const ha = (k * Math.PI) / 3;
+          const hx = Math.cos(ha) * boreRadius;
+          const hy = Math.sin(ha) * boreRadius;
+          if (k === 0) hole.moveTo(hx, hy);
+          else hole.lineTo(hx, hy);
+        }
+        hole.closePath();
+      } else {
+        hole.absarc(0, 0, boreRadius, 0, Math.PI * 2, true);
+      }
+      shape.holes.push(hole);
+
+      // Weight-reduction lightening holes on 42T wheels
+      if (spoked && rDedendum > 6.5) {
+        const numWebHoles = 5;
+        const webDist = (rDedendum + boreRadius + 1.4) * 0.52;
+        const webRad = Math.min(1.35, (rDedendum - boreRadius - 2.4) * 0.28);
+        if (webRad > 0.45) {
+          for (let w = 0; w < numWebHoles; w++) {
+            const wa = (w * Math.PI * 2) / numWebHoles;
+            const wh = new THREE.Path();
+            wh.absarc(Math.cos(wa) * webDist, Math.sin(wa) * webDist, webRad, 0, Math.PI * 2, true);
+            shape.holes.push(wh);
+          }
+        }
+      }
+
+      const geom = new THREE.ExtrudeGeometry(shape, {
+        depth: thickness,
+        bevelEnabled: true,
+        bevelThickness: 0.08,
+        bevelSize: 0.06,
+        bevelSegments: 1,
+        curveSegments: 16
+      });
+      geom.translate(0, 0, -thickness / 2);
+      geom.rotateY(Math.PI / 2);
+      return geom;
+    }
+
+    // G1: True 90° Pitch-Cone Crown Wheel (38T Face Gear) + Coaxial 12T Spur Pinion
+    function buildG1CrownAssembly() {
+      const group = new THREE.Group();
+      const rCrown = SPECS.rCrown;   // 9.5 mm pitch radius
+      const rOuter = rCrown + 0.85;  // 10.35 mm outer rim radius
+      const rToothInner = 8.15;      // 8.15 mm inner root radius (90° pitch cone face-gear annulus)
+      const rBore = 1.62;            // 3.24 mm diameter smooth center bore for short hex shaft
+
+      // 1. Solid Flat Backing Disc with Chamfered Outer Rim & 3mm Center Bore
+      const discShape = new THREE.Shape();
+      discShape.absarc(0, 0, rOuter, 0, Math.PI * 2, false);
+      const discHole = new THREE.Path();
+      discHole.absarc(0, 0, rBore, 0, Math.PI * 2, true);
+      discShape.holes.push(discHole);
+
+      const backDiscGeom = new THREE.ExtrudeGeometry(discShape, {
+        depth: 1.35,
+        bevelEnabled: true,
+        bevelThickness: 0.24,
+        bevelSize: 0.20,
+        bevelSegments: 2,
+        curveSegments: 64
+      });
+      backDiscGeom.translate(0, 0, -0.675);
+      backDiscGeom.rotateY(Math.PI / 2);
+      const backDisc = new THREE.Mesh(backDiscGeom, MAT.gearYellow);
+      backDisc.position.x = +0.30;
+      backDisc.castShadow = true;
+      backDisc.receiveShadow = true;
+      group.add(backDisc);
+
+      // 2. 38 True 90° Pitch-Cone Crown Wheel Teeth distributed radially on the -X end-face
+      // Each tooth tapers proportionally toward the gear axis (conical pitch surface at 90°)
+      const numTeeth = SPECS.zCrown;
+      const dTheta = (Math.PI * 2) / numTeeth;
+      const toothHeight = 1.72; // Axial tooth height along -X
+      const tipRatio = 0.34;
+      const rootRatio = 0.62;
+
+      const crownVerts = [];
+      const crownIndices = [];
+
+      function pushQuad(v0, v1, v2, v3) {
+        const base = crownVerts.length / 3;
+        crownVerts.push(...v0, ...v1, ...v2, ...v3);
+        crownIndices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      }
+
+      for (let i = 0; i < numTeeth; i++) {
+        const aCenter = i * dTheta;
+        const aRoot0 = aCenter - dTheta * (rootRatio * 0.5);
+        const aRoot1 = aCenter + dTheta * (rootRatio * 0.5);
+        const aTip0 = aCenter - dTheta * (tipRatio * 0.5);
+        const aTip1 = aCenter + dTheta * (tipRatio * 0.5);
+
+        const xRoot = -0.36;
+        const xTip = xRoot - toothHeight;
+
+        const ir0 = [xRoot, Math.cos(aRoot0) * rToothInner, Math.sin(aRoot0) * rToothInner];
+        const ir1 = [xRoot, Math.cos(aRoot1) * rToothInner, Math.sin(aRoot1) * rToothInner];
+        const or0 = [xRoot, Math.cos(aRoot0) * rOuter, Math.sin(aRoot0) * rOuter];
+        const or1 = [xRoot, Math.cos(aRoot1) * rOuter, Math.sin(aRoot1) * rOuter];
+
+        const it0 = [xTip, Math.cos(aTip0) * rToothInner, Math.sin(aTip0) * rToothInner];
+        const it1 = [xTip, Math.cos(aTip1) * rToothInner, Math.sin(aTip1) * rToothInner];
+        const ot0 = [xTip, Math.cos(aTip0) * rOuter, Math.sin(aTip0) * rOuter];
+        const ot1 = [xTip, Math.cos(aTip1) * rOuter, Math.sin(aTip1) * rOuter];
+
+        pushQuad(it0, it1, ot1, ot0); // Top land (-X face)
+        pushQuad(or0, ot0, ot1, or1); // Outer cylindrical rim face
+        pushQuad(ir1, it1, it0, ir0); // Inner cylindrical root face
+        pushQuad(ir0, it0, ot0, or0); // Involute-like flank 0
+        pushQuad(or1, ot1, it1, ir1); // Involute-like flank 1
+      }
+
+      const crownGeom = new THREE.BufferGeometry();
+      crownGeom.setAttribute('position', new THREE.Float32BufferAttribute(crownVerts, 3));
+      crownGeom.setIndex(crownIndices);
+      crownGeom.computeVertexNormals();
+
+      const crownTeethMesh = new THREE.Mesh(crownGeom, MAT.gearYellow);
+      crownTeethMesh.castShadow = true;
+      crownTeethMesh.receiveShadow = true;
+      group.add(crownTeethMesh);
+
+      // 3. Smooth Filleted Center Boss Collar at the root of the 12T Spur Pinion
+      const bossShape = new THREE.Shape();
+      bossShape.absarc(0, 0, 3.95, 0, Math.PI * 2, false);
+      const bossHole = new THREE.Path();
+      bossHole.absarc(0, 0, rBore, 0, Math.PI * 2, true);
+      bossShape.holes.push(bossHole);
+
+      const bossGeom = new THREE.ExtrudeGeometry(bossShape, {
+        depth: 0.72,
+        bevelEnabled: true,
+        bevelThickness: 0.22,
+        bevelSize: 0.22,
+        bevelSegments: 2,
+        curveSegments: 32
+      });
+      bossGeom.translate(0, 0, -0.36);
+      bossGeom.rotateY(Math.PI / 2);
+      const hubBoss = new THREE.Mesh(bossGeom, MAT.gearYellow);
+      hubBoss.position.x = -0.82;
+      hubBoss.castShadow = true;
+      hubBoss.receiveShadow = true;
+      group.add(hubBoss);
+
+      // 4. Coaxial 12T Involute Spur Pinion protruding from the center boss
+      const spur12 = new THREE.Mesh(
+        createSpurGearX(12, M, 3.6, rBore, false, false),
+        MAT.gearYellow
+      );
+      spur12.position.x = -2.95;
+      spur12.castShadow = true;
+      spur12.receiveShadow = true;
+      group.add(spur12);
+
+      // 5. Rear Bearing Sleeve on +X side
+      const rearSleeveShape = new THREE.Shape();
+      rearSleeveShape.absarc(0, 0, 2.55, 0, Math.PI * 2, false);
+      const rearHole = new THREE.Path();
+      rearHole.absarc(0, 0, rBore, 0, Math.PI * 2, true);
+      rearSleeveShape.holes.push(rearHole);
+
+      const rearSleeveGeom = new THREE.ExtrudeGeometry(rearSleeveShape, {
+        depth: 1.4,
+        bevelEnabled: true,
+        bevelThickness: 0.08,
+        bevelSize: 0.08,
+        bevelSegments: 1,
+        curveSegments: 24
+      });
+      rearSleeveGeom.translate(0, 0, -0.7);
+      rearSleeveGeom.rotateY(Math.PI / 2);
+      const rearSleeve = new THREE.Mesh(rearSleeveGeom, MAT.gearYellow);
+      rearSleeve.position.x = +1.45;
+      group.add(rearSleeve);
+
+      return group;
+    }
+
+    // G2_1 (42T/12T Compound Gear with Long 12T Pinion Barrel, matching image_c7c144.png!)
+    //   - Centered on 42T wheel at X = +4.0 mm (thickness 2.4 mm -> +2.8 to +5.2 mm)
+    //   - Integral 12T Pinion Barrel spans X = -2.5 to +2.8 mm (length 5.3 mm -> local X = -6.5 to -1.2 mm, center = -3.85 mm)
+    function buildG2_1_LongBarrel() {
+      const group = new THREE.Group();
+
+      const gear42 = new THREE.Mesh(
+        createSpurGearX(42, M, 2.4, 1.65, false, true),
+        MAT.gearYellow
+      );
+      gear42.position.x = 0;
+      gear42.castShadow = true;
+      gear42.receiveShadow = true;
+      group.add(gear42);
+
+      // Extended 12T pinion barrel reaching Slice 2 (X = -2.5 to +2.8 mm)
+      const barrel12 = new THREE.Mesh(
+        createSpurGearX(12, M, 5.3, 1.65, false, false),
+        MAT.gearYellow
+      );
+      barrel12.position.x = -3.85;
+      barrel12.castShadow = true;
+      barrel12.receiveShadow = true;
+      group.add(barrel12);
+
+      return group;
+    }
+
+    // G2_2 (42T/12T Compound Gear on Axis A in Slice 2)
+    //   - Centered on 42T wheel at X = -0.5 mm (thickness 2.4 mm -> -1.7 to +0.7 mm)
+    //   - Integral 12T Pinion spans X = -6.0 to -1.7 mm (length 4.3 mm -> local X = -5.5 to -1.2 mm, center = -3.35 mm)
+    function buildG2_2_Compound() {
+      const group = new THREE.Group();
+
+      const gear42 = new THREE.Mesh(
+        createSpurGearX(42, M, 2.4, 1.65, false, true),
+        MAT.gearYellow
+      );
+      gear42.position.x = 0;
+      gear42.castShadow = true;
+      gear42.receiveShadow = true;
+      group.add(gear42);
+
+      const pinion12 = new THREE.Mesh(
+        createSpurGearX(12, M, 4.3, 1.65, false, false),
+        MAT.gearYellow
+      );
+      pinion12.position.x = -3.35;
+      pinion12.castShadow = true;
+      pinion12.receiveShadow = true;
+      group.add(pinion12);
+
+      return group;
+    }
+
+    // G3 (42T Hub Gear on Slice 3, centered at X = -4.2 mm, thickness 2.4 mm -> -5.4 to -3.0 mm)
+    function buildG3HubGear() {
+      const group = new THREE.Group();
+      const gear42 = new THREE.Mesh(
+        createSpurGearX(42, M, 2.4, 1.72, true, true),
+        MAT.gearYellow
+      );
+      gear42.castShadow = true;
+      gear42.receiveShadow = true;
+      group.add(gear42);
+
+      // Molded hex boss extending right (+X) toward X = -2.2 mm
+      const rightBoss = new THREE.Mesh(
+        new THREE.CylinderGeometry(3.2, 3.2, 1.6, 6).rotateZ(Math.PI / 2),
+        MAT.gearYellow
+      );
+      rightBoss.position.x = +2.0;
+      group.add(rightBoss);
+
+      return group;
+    }
+
+    // Hex Shaft Collar (X = -7.5 to -5.4 mm, length 2.1 mm) + Radial Grub Screw
+    function buildHexCollarAndGrub() {
+      const collarMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(3.5, 3.5, 2.1, 6).rotateZ(Math.PI / 2),
+        MAT.brass
+      );
+      collarMesh.castShadow = true;
+
+      const grubMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.92, 0.92, 2.4, 12),
+        MAT.grubDark
+      );
+      grubMesh.castShadow = true;
+
+      return { collarMesh, grubMesh };
+    }
+
+    // Grey Plastic Spacer Sleeve (used on Axis B in High Speed mode, X = -6.5 to +2.5 mm, length 9.0 mm)
+    function buildPlasticSpacer() {
+      const mesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(3.1, 3.1, 8.8, 24).rotateZ(Math.PI / 2),
+        MAT.spacerGrey
+      );
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      return mesh;
+    }
+
+    function buildBrassEyelet() {
+      const group = new THREE.Group();
+      const sleeve = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.15, 2.15, 2.8, 20).rotateZ(Math.PI / 2),
+        MAT.brass
+      );
+      const flange = new THREE.Mesh(
+        new THREE.CylinderGeometry(3.0, 3.0, 0.75, 20).rotateZ(Math.PI / 2),
+        MAT.brass
+      );
+      flange.position.x = -1.2;
+      group.add(sleeve, flange);
+      return group;
+    }
+
+    function buildNylonBushing() {
+      const mesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.5, 2.5, 2.2, 20).rotateZ(Math.PI / 2),
+        MAT.bushingNylon
+      );
+      mesh.castShadow = true;
+      return mesh;
+    }
+
+    function buildCrankArm() {
+      const group = new THREE.Group();
+      const len = 24;
+      const rEnd = 3.4;
+
+      const shape = new THREE.Shape();
+      shape.absarc(0, 0, rEnd, Math.PI / 2, -Math.PI / 2, false);
+      shape.lineTo(len, -rEnd * 0.85);
+      shape.absarc(len, 0, rEnd * 0.85, -Math.PI / 2, Math.PI / 2, false);
+      shape.closePath();
+
+      for (let i = 1; i <= 4; i++) {
+        const hx = i * 5.2;
+        const hole = new THREE.Path();
+        hole.absarc(hx, 0, 1.35, 0, Math.PI * 2, true);
+        shape.holes.push(hole);
+      }
+
+      const armGeom = new THREE.ExtrudeGeometry(shape, {
+        depth: 1.5,
+        bevelEnabled: true,
+        bevelThickness: 0.14,
+        bevelSize: 0.14,
+        bevelSegments: 2
+      });
+      armGeom.translate(0, 0, -0.75);
+      armGeom.rotateY(Math.PI / 2);
+
+      const armMesh = new THREE.Mesh(armGeom, MAT.steel);
+      armMesh.castShadow = true;
+      armMesh.receiveShadow = true;
+      group.add(armMesh);
+
+      const boss = new THREE.Mesh(
+        new THREE.CylinderGeometry(3.2, 3.2, 3.4, 24).rotateZ(Math.PI / 2),
+        MAT.brass
+      );
+      boss.castShadow = true;
+      group.add(boss);
+
+      const bolt = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.0, 1.0, 2.2, 12),
+        MAT.brass
+      );
+      bolt.position.set(0, 3.3, 0);
+      group.add(bolt);
+
+      return group;
+    }
+
+    // FA-130 DC Motor + 8T Pinion along Axis M (X = +6.5 mm, Y = 0, along +Z)
+    function buildMotorAndPinion() {
+      const motorGroup = new THREE.Group();
+
+      // Matte steel FA-130 motor can (Z = +16.5 to +38.5 mm)
+      const canGeom = new THREE.CylinderGeometry(10.0, 10.0, 22, 32);
+      canGeom.rotateX(Math.PI / 2);
+      canGeom.scale(0.78, 1, 1);
+      const can = new THREE.Mesh(canGeom, MAT.steel);
+      can.position.z = 27.5;
+      can.castShadow = true;
+      can.receiveShadow = true;
+      motorGroup.add(can);
+
+      const nose = new THREE.Mesh(
+        new THREE.CylinderGeometry(3.2, 3.6, 2.5, 24).rotateX(Math.PI / 2),
+        MAT.steel
+      );
+      nose.position.z = 15.5;
+      motorGroup.add(nose);
+
+      // Tamiya blue endbell (#1d5fa7)
+      const bellGeom = new THREE.CylinderGeometry(9.8, 9.8, 4.5, 32);
+      bellGeom.rotateX(Math.PI / 2);
+      bellGeom.scale(0.78, 1, 1);
+      const bell = new THREE.Mesh(bellGeom, MAT.motorEndbell);
+      bell.position.z = 40.7;
+      bell.castShadow = true;
+      motorGroup.add(bell);
+
+      const tabGeom = new THREE.BoxGeometry(0.5, 1.6, 2.6);
+      const tab1 = new THREE.Mesh(tabGeom, MAT.brass);
+      tab1.position.set(0, 4.2, 43.6);
+      const tab2 = new THREE.Mesh(tabGeom, MAT.brass);
+      tab2.position.set(0, -4.2, 43.6);
+      motorGroup.add(tab1, tab2);
+
+      // Motor shaft extending to Z = +6.5 mm to support the white T8 pinion
+      const shaft = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.95, 0.95, 10.2, 16).rotateX(Math.PI / 2),
+        MAT.steel
+      );
+      shaft.position.z = 11.4;
+      motorGroup.add(shaft);
+
+      // White POM 8T Pinion Gear (pitch radius 2.0 mm, outer radius 2.43 mm) meshing cleanly into G1 crown ring at Z = +9.45 mm
+      const pinionGeom = createSpurGearX(8, M, 2.2, 0.92, false, false);
+      pinionGeom.rotateY(Math.PI / 2);
+      const pinionMesh = new THREE.Mesh(pinionGeom, MAT.pinionWhite);
+      pinionMesh.castShadow = true;
+
+      return { motorGroup, pinionMesh };
+    }
+
+    // Smoke-grey ABS Housing Halves M3 (-X Left) & M2 (+X Right) with inner cavity walls at X = ±10.5 mm
+    function buildHousingHalf(isLeftM3) {
+      const group = new THREE.Group();
+      const sign = isLeftM3 ? -1 : 1;
+
+      const shape = new THREE.Shape();
+      shape.moveTo(-13.5, -13.0);
+      shape.lineTo(15.5, -13.0);
+      shape.lineTo(17.5, -7.5);
+      shape.lineTo(17.5, 16.5);
+      shape.lineTo(10.0, 26.5);
+      shape.lineTo(-12.5, 26.5);
+      shape.lineTo(-14.5, 18.0);
+      shape.closePath();
+
+      if (isLeftM3) {
+        const win = new THREE.Path();
+        win.moveTo(-10.0, -7.5);
+        win.lineTo(9.5, -7.5);
+        win.lineTo(9.5, 21.0);
+        win.lineTo(-10.0, 21.0);
+        win.closePath();
+        shape.holes.push(win);
+      }
+
+      // Shell thickness = 3.0 mm centered at ±12.0 mm -> inner cavity face sits at X = ±10.5 mm!
+      const wallThick = 3.0;
+      const geom = new THREE.ExtrudeGeometry(shape, {
+        depth: wallThick,
+        bevelEnabled: true,
+        bevelThickness: 0.35,
+        bevelSize: 0.35,
+        bevelSegments: 2
+      });
+      geom.translate(0, 0, -wallThick / 2);
+      geom.rotateY(Math.PI / 2);
+
+      const mat = isLeftM3 ? MAT.housingCutaway : MAT.housingSolid;
+      const shell = new THREE.Mesh(geom, mat);
+      shell.receiveShadow = true;
+      group.add(shell);
+
+      const edges = new THREE.EdgesGeometry(geom, 22);
+      const wire = new THREE.LineSegments(edges, MAT.housingEdge);
+      group.add(wire);
+
+      const bosses = [];
+      [Y_AXIS_A, Y_AXIS_B].forEach(yPos => {
+        const boss = new THREE.Mesh(
+          new THREE.CylinderGeometry(3.7, 4.1, 3.2, 24).rotateZ(Math.PI / 2),
+          mat
+        );
+        boss.position.set(sign * 1.4, yPos, 0);
+        group.add(boss);
+        bosses.push(boss);
+      });
+
+      const lug = new THREE.Mesh(
+        new THREE.BoxGeometry(3.0, 5.0, 6.5),
+        mat
+      );
+      lug.position.set(sign * 2.0, 6.5, -14.8);
+      group.add(lug);
+
+      return { group, shell, bosses, lug };
+    }
+
+    // Side Auxiliary Parts Tray (for unused G2 gears or Spacer sleeve so no part ever vanishes)
+    function buildAuxiliaryPartsTray() {
+      const tray = new THREE.Group();
+      const base = new THREE.Mesh(
+        new THREE.BoxGeometry(36, 1.4, 26),
+        new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.55, metalness: 0.05 })
+      );
+      base.receiveShadow = true;
+      tray.add(base);
+
+      const rim = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.BoxGeometry(36, 1.4, 26)),
+        MAT.housingEdge
+      );
+      tray.add(rim);
+
+      [TRAY_POS.slot1, TRAY_POS.slot2, TRAY_POS.slot3].forEach(pt => {
+        const peg = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.35, 1.35, 6.5, 16),
+          MAT.steel
+        );
+        peg.position.set(pt.x - 47, 3.5, pt.z - 26);
+        tray.add(peg);
+      });
+
+      tray.position.set(47, -17.3, 26);
+      return tray;
+    }
+
+    // =========================================================================
+    // 4. ASSEMBLE PARTS & 4-STAGE SEQUENTIAL EXPLOSION (OUTSIDE -> INSIDE)
+    // =========================================================================
+    const rootAssembly = new THREE.Group();
+    scene.add(rootAssembly);
+
+    const auxTray = buildAuxiliaryPartsTray();
+    rootAssembly.add(auxTray);
+
+    // 4 Sequential Disassembly Stages along X-axes and Z-motor axis:
+    //   Stage 1 (0.00 -> 0.25): Outer Crank Arms & Plastic Gearbox Shells (M3 & M2)
+    //   Stage 2 (0.25 -> 0.50): 3x12mm Tapping Screws, Radial Grub Screw, Eyelets & Bushing
+    //   Stage 3 (0.50 -> 0.75): Gear Train (G3 + Collar, G2_2, G2_1, G1, Spacer) & Long/Short Hex Shafts
+    //   Stage 4 (0.75 -> 1.00): Core FA-130 Electric Motor + 8T Pinion along +Z
+    const PARTS = {};
+    function registerPart(key, obj, basePos, explodeOffset, stageWindow) {
+      obj.position.copy(basePos);
+      rootAssembly.add(obj);
+      PARTS[key] = {
+        obj,
+        base: basePos.clone(),
+        offset: explodeOffset.clone(),
+        window: stageWindow
+      };
+      return obj;
+    }
+
+    // --- Stage 1 (0.00 -> 0.25) ---
+    const crankLObj = buildCrankArm();
+    registerPart('crankL', crankLObj, new THREE.Vector3(SLICE_X.crankL, Y_AXIS_B, 0), new THREE.Vector3(-24, 0, 0), [0.00, 0.16]);
+
+    const crankRObj = buildCrankArm();
+    registerPart('crankR', crankRObj, new THREE.Vector3(SLICE_X.crankR, Y_AXIS_B, 0), new THREE.Vector3(+24, 0, 0), [0.00, 0.16]);
+
+    const m3Built = buildHousingHalf(true);
+    registerPart('m3', m3Built.group, new THREE.Vector3(SLICE_X.m3Left, 0, 0), new THREE.Vector3(-30, 0, 0), [0.08, 0.25]);
+
+    const m2Built = buildHousingHalf(false);
+    registerPart('m2', m2Built.group, new THREE.Vector3(SLICE_X.m2Right, 0, 0), new THREE.Vector3(+30, 0, 0), [0.08, 0.25]);
+
+    // --- Stage 2 (0.25 -> 0.50) ---
+    const screwsGroup = new THREE.Group();
+    [
+      new THREE.Vector3(0, 24.5, 8.0),
+      new THREE.Vector3(0, 24.5, -10.5),
+      new THREE.Vector3(0, -10.5, -10.5)
+    ].forEach(sc => {
+      const s = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.15, 1.15, 11, 12).rotateZ(Math.PI / 2),
+        MAT.steel
+      );
+      const head = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.2, 2.2, 1.5, 16).rotateZ(Math.PI / 2),
+        MAT.steel
+      );
+      head.position.x = -5.5;
+      const sg = new THREE.Group();
+      sg.add(s, head);
+      sg.position.copy(sc);
+      screwsGroup.add(sg);
+    });
+    registerPart('screws', screwsGroup, new THREE.Vector3(SLICE_X.m3Left - 2.0, 0, 0), new THREE.Vector3(-44, 0, 0), [0.25, 0.42]);
+
+    const { collarMesh, grubMesh } = buildHexCollarAndGrub();
+    registerPart('grubScrew', grubMesh, new THREE.Vector3(SLICE_X.collar, Y_AXIS_B + 3.2, 0), new THREE.Vector3(-15, +11, 0), [0.28, 0.46]);
+
+    const eyeletLObj = buildBrassEyelet();
+    registerPart('eyeletL', eyeletLObj, new THREE.Vector3(SLICE_X.eyeletL, Y_AXIS_B, 0), new THREE.Vector3(-23, 0, 0), [0.30, 0.50]);
+
+    const eyeletRObj = buildBrassEyelet();
+    eyeletRObj.rotation.y = Math.PI;
+    registerPart('eyeletR', eyeletRObj, new THREE.Vector3(SLICE_X.eyeletR, Y_AXIS_B, 0), new THREE.Vector3(+23, 0, 0), [0.30, 0.50]);
+
+    const bushingObj = buildNylonBushing();
+    registerPart('bushing', bushingObj, new THREE.Vector3(SLICE_X.bushingL, Y_AXIS_A, 0), new THREE.Vector3(-20, 0, 0), [0.32, 0.50]);
+
+    // --- Stage 3 (0.50 -> 0.75) ---
+    registerPart('hexCollar', collarMesh, new THREE.Vector3(SLICE_X.collar, Y_AXIS_B, 0), new THREE.Vector3(-15, 0, 0), [0.50, 0.66]);
+
+    const g3Obj = buildG3HubGear();
+    registerPart('g3', g3Obj, new THREE.Vector3(SLICE_X.g3_42, Y_AXIS_B, 0), new THREE.Vector3(-9, 0, 0), [0.52, 0.68]);
+
+    const spacerObj = buildPlasticSpacer();
+    registerPart('spacer', spacerObj, new THREE.Vector3(SLICE_X.spacer, Y_AXIS_B, 0), new THREE.Vector3(-11, 0, 0), [0.52, 0.68]);
+
+    const g2_2Obj = buildG2_2_Compound();
+    registerPart('g2_2', g2_2Obj, new THREE.Vector3(SLICE_X.g2_2_42, Y_AXIS_A, 0), new THREE.Vector3(-4, 0, 0), [0.54, 0.71]);
+
+    const g2_1Obj = buildG2_1_LongBarrel();
+    registerPart('g2_1', g2_1Obj, new THREE.Vector3(SLICE_X.g2_1_42, Y_AXIS_B, 0), new THREE.Vector3(+6, 0, 0), [0.56, 0.73]);
+
+    const g1Obj = buildG1CrownAssembly();
+    registerPart('g1', g1Obj, new THREE.Vector3(SLICE_X.g1Crown, Y_AXIS_A, 0), new THREE.Vector3(+12, 0, 0), [0.58, 0.75]);
+
+    const longShaftObj = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.6, 1.6, 98, 6).rotateZ(Math.PI / 2),
+      MAT.steel
+    );
+    longShaftObj.castShadow = true;
+    registerPart('longShaft', longShaftObj, new THREE.Vector3(0, Y_AXIS_B, 0), new THREE.Vector3(0, 0, 0), [0.50, 0.75]);
+
+    const shortShaftObj = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.5, 1.5, 25, 6).rotateZ(Math.PI / 2),
+      MAT.steel
+    );
+    shortShaftObj.castShadow = true;
+    registerPart('shortShaft', shortShaftObj, new THREE.Vector3(0, Y_AXIS_A, 0), new THREE.Vector3(+21, 0, 0), [0.60, 0.75]);
+
+    // --- Stage 4 (0.75 -> 1.00) ---
+    // Motor Axis M at X = +5.35 mm, Y = 0, extending along +Z (White T8 Pinion sits close to G2_1 42T wheel with safe 0.35 mm clearance)
+    const { motorGroup, pinionMesh } = buildMotorAndPinion();
+    registerPart('pinion', pinionMesh, new THREE.Vector3(SLICE_X.motorX, 0, 9.45), new THREE.Vector3(0, 0, +16), [0.75, 0.92]);
+    registerPart('motor', motorGroup, new THREE.Vector3(SLICE_X.motorX, 0, -0.45), new THREE.Vector3(0, 0, +26), [0.78, 1.00]);
+
+    // Dashed Red Coaxial Alignment Lines (Axis A, Axis B, and Motor Axis M at X=+5.35 mm)
+    function makeDashedLine(p1, p2) {
+      const g = new THREE.BufferGeometry().setFromPoints([p1, p2]);
+      const l = new THREE.Line(g, MAT.guideLine);
+      l.computeLineDistances();
+      rootAssembly.add(l);
+      return l;
+    }
+    const guideLines = [
+      makeDashedLine(new THREE.Vector3(-82, Y_AXIS_B, 0), new THREE.Vector3(82, Y_AXIS_B, 0)),
+      makeDashedLine(new THREE.Vector3(-82, Y_AXIS_A, 0), new THREE.Vector3(82, Y_AXIS_A, 0)),
+      makeDashedLine(new THREE.Vector3(SLICE_X.motorX, 0, 0), new THREE.Vector3(SLICE_X.motorX, 0, 76))
+    ];
+
+    function stageProgress(u, [t0, t1]) {
+      if (u <= t0) return 0;
+      if (u >= t1) return 1;
+      const x = (u - t0) / (t1 - t0);
+      return x * x * (3 - 2 * x);
+    }
+
+    // =========================================================================
+    // 5. BILINGUAL CALLOUT LABELS WITH PART NAMES & GEAR RATIOS
+    // =========================================================================
+    const CALLOUTS = [
+      { id: 'm3', zh: 'M3 / M2 齒輪箱膠殼', en: 'GEARBOX HOUSING · 1:1', part: 'm3', localOffset: new THREE.Vector3(-2, 26, -6), focus: 'isometric' },
+      { id: 'screws', zh: '3×12mm 自攻螺絲 (×3)', en: 'TAPPING SCREW · 緊固件', part: 'screws', localOffset: new THREE.Vector3(-5, 24.5, 8), focus: 'exploded' },
+      { id: 'motor', zh: 'FA-130 直流馬達', en: 'ELECTRIC MOTOR · 1.00× 輸入', part: 'motor', localOffset: new THREE.Vector3(0, 9.5, 28), focus: 'crown' },
+      { id: 'pinion', zh: '8T 小齒輪 (Pinion)', en: '8T PINION · Z=8 主動輪', part: 'pinion', localOffset: new THREE.Vector3(0, -2.5, 0), focus: 'crown' },
+      { id: 'g1', zh: 'G1 38T 皇冠齒輪 (含12T)', en: '38:8 = 4.75:1 (Slice 1)', part: 'g1', localOffset: new THREE.Vector3(0, -10.2, 0), focus: 'crown', accent: true },
+      { id: 'g2_1', zh: 'G2_1 42T/12T 加長齒輪筒', en: '42:12 = 3.50:1 (累積 16.6:1)', part: 'g2_1', localOffset: new THREE.Vector3(0, 11.2, 0), focus: 'cutaway' },
+      { id: 'g2_2', zh: 'G2_2 42T/12T 雙層齒輪', en: '42:12 = 3.50:1 (累積 58.2:1)', part: 'g2_2', localOffset: new THREE.Vector3(0, -11.2, 0), focus: 'cutaway' },
+      { id: 'g3', zh: 'G3 42T 軸環輸出齒輪', en: '42:12 = 3.50:1 (低速 203.7:1)', part: 'g3', localOffset: new THREE.Vector3(0, 11.2, 0), focus: 'cutaway', accent: true },
+      { id: 'grub', zh: '六角軸環 & 機米螺絲', en: 'HEX COLLAR & GRUB SCREW', part: 'grubScrew', localOffset: new THREE.Vector3(0, 1.8, 0), focus: 'exploded' },
+      { id: 'eyelet', zh: '黃銅軸套 (Eyelet)', en: 'BRASS EYELET · 軸承襯套', part: 'eyeletL', localOffset: new THREE.Vector3(0, -3.5, 0), focus: 'exploded' },
+      { id: 'longShaft', zh: '3×100mm 長六角輸出軸', en: 'HEX SHAFT (LONG) · 曲軸輸出', part: 'longShaft', localOffset: new THREE.Vector3(-30, 1.8, 0), focus: 'exploded' },
+      { id: 'shortShaft', zh: '3×27mm 短六角中間軸', en: 'HEX SHAFT (SHORT) · 副軸', part: 'shortShaft', localOffset: new THREE.Vector3(10, -1.8, 0), focus: 'exploded' },
+      { id: 'crank', zh: '四孔曲軸臂 (Crank Arm)', en: 'CRANK ARM · 180° 相位差', part: 'crankL', localOffset: new THREE.Vector3(0, 14, 0), focus: 'isometric' }
+    ];
+
+    const labelsLayer = document.getElementById('labels-layer');
+    const leaderSvg = document.getElementById('leader-svg');
+    const labelElements = {};
+
+    CALLOUTS.forEach(item => {
+      const el = document.createElement('div');
+      el.className = `callout-tag px-2.5 py-1 rounded-xl bg-white/92 backdrop-blur-sm border shadow-sm text-left ${
+        item.accent ? 'border-[#e85d04] ring-2 ring-[#e85d04]/20' : 'border-slate-300/90'
+      }`;
+      el.innerHTML = `
+        <div class="text-[11px] font-bold leading-tight ${item.accent ? 'text-[#e85d04]' : 'text-slate-900'}">${item.zh}</div>
+        <div class="mono text-[9px] font-semibold tracking-wider text-slate-600">${item.en}</div>
+      `;
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        registerUserActivity();
+        setFocusView(item.focus);
+      });
+      labelsLayer.appendChild(el);
+
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('stroke', item.accent ? '#e85d04' : '#64748b');
+      line.setAttribute('stroke-width', item.accent ? '1.8' : '1.2');
+      line.setAttribute('stroke-dasharray', item.accent ? 'none' : '3,2');
+      leaderSvg.appendChild(line);
+
+      const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      dot.setAttribute('r', '3');
+      dot.setAttribute('fill', item.accent ? '#e85d04' : '#0f172a');
+      leaderSvg.appendChild(dot);
+
+      labelElements[item.id] = { el, line, dot, item };
+    });
+
+    const _projVec = new THREE.Vector3();
+    function updateCallouts() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+
+      CALLOUTS.forEach(item => {
+        const { el, line, dot } = labelElements[item.id];
+        const partObj = PARTS[item.part].obj;
+
+        if (!SIM.showLabels || !partObj.visible) {
+          el.style.opacity = '0';
+          el.style.pointerEvents = 'none';
+          line.style.opacity = '0';
+          dot.style.opacity = '0';
+          return;
+        }
+
+        partObj.updateWorldMatrix(true, false);
+        _projVec.copy(item.localOffset).applyMatrix4(partObj.matrixWorld);
+        _projVec.project(camera);
+
+        if (_projVec.z > 1) {
+          el.style.opacity = '0';
+          line.style.opacity = '0';
+          dot.style.opacity = '0';
+          return;
+        }
+
+        const sx = (_projVec.x * 0.5 + 0.5) * w;
+        const sy = (-_projVec.y * 0.5 + 0.5) * h;
+
+        const cx = w * 0.55;
+        const cy = h * 0.48;
+        let dx = sx - cx;
+        let dy = sy - cy;
+        const dist = Math.hypot(dx, dy) || 1;
+        dx /= dist;
+        dy /= dist;
+
+        const pushDist = Math.min(w, h) * 0.14 + 34;
+        const lx = Math.max(105, Math.min(w - 105, sx + dx * pushDist));
+        const ly = Math.max(78, Math.min(h - 78, sy + dy * pushDist));
+
+        el.style.opacity = '1';
+        el.style.pointerEvents = 'auto';
+        el.style.left = `${lx}px`;
+        el.style.top = `${ly}px`;
+
+        line.style.opacity = '0.85';
+        line.setAttribute('x1', sx);
+        line.setAttribute('y1', sy);
+        line.setAttribute('x2', lx);
+        line.setAttribute('y2', ly);
+
+        dot.style.opacity = '1';
+        dot.setAttribute('cx', sx);
+        dot.setAttribute('cy', sy);
+      });
+    }
+
+    // =========================================================================
+    // 6. CAMERA FOCUS PRESETS (INCLUDING image_c7c144.png AXIAL CUTAWAY VIEW)
+    // =========================================================================
+    const CAMERA_VIEWS = {
+      isometric: { pos: new THREE.Vector3(-68, 48, 84), target: new THREE.Vector3(0, 6.5, 6) },
+      cutaway:   { pos: new THREE.Vector3(0, 7.0, -52), target: new THREE.Vector3(0, 7.0, 2) }, // Direct cross-section view matching image_c7c144.png!
+      crown:     { pos: new THREE.Vector3(-24, 12, 32), target: new THREE.Vector3(5.6, 0, 9.2) }, // Close-up of 8T pinion interlocking into -X 38T crown teeth!
+      exploded:  { pos: new THREE.Vector3(-92, 62, 108), target: new THREE.Vector3(0, 6.5, 14) }
+    };
+
+    let camAnim = null;
+
+    function setFocusView(viewKey) {
+      SIM.focusTarget = viewKey;
+      const preset = CAMERA_VIEWS[viewKey] || CAMERA_VIEWS.isometric;
+      camAnim = {
+        startPos: camera.position.clone(),
+        endPos: preset.pos.clone(),
+        startTarget: controls.target.clone(),
+        endTarget: preset.target.clone(),
+        progress: 0
+      };
+
+      document.querySelectorAll('.focus-btn').forEach(btn => {
+        const active = btn.dataset.focus === viewKey;
+        btn.className = `focus-btn px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
+          active ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100'
+        }`;
+      });
+    }
+
+    // =========================================================================
+    // 7. 3-SPEED GEARBOX CONFIGURATION SWITCHER (NO VANISHING PARTS)
+    // =========================================================================
+    const partInTray = { g2_1: false, g2_2: false, spacer: true };
+
+    function applyGearModeConfiguration(mode) {
+      SIM.gearMode = mode;
+      const cfg = GEAR_MODES[mode];
+
+      document.getElementById('ratio-badge').textContent = `${cfg.ratio.toFixed(1)} : 1`;
+      document.getElementById('tel-ratio').textContent = `${cfg.ratio.toFixed(1)} : 1`;
+      document.getElementById('gear-path-desc').textContent = cfg.desc;
+      document.getElementById('tel-shaft-pos').textContent = cfg.shaftLabel;
+
+      document.querySelectorAll('.gear-btn').forEach(btn => {
+        const active = btn.dataset.gear === mode;
+        btn.className = active
+          ? 'gear-btn py-1.5 px-1.5 rounded-xl text-center border transition bg-[#e85d04] text-white border-orange-600 shadow-sm'
+          : 'gear-btn py-1.5 px-1.5 rounded-xl text-center border transition bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100';
+      });
+
+      const outY = cfg.outputY;
+      const shortY = outY === Y_AXIS_B ? Y_AXIS_A : Y_AXIS_B;
+
+      // Relocate Long Output Shaft, G3, Hex Collar, Grub Screw, Crank Arms & Eyelets
+      PARTS.longShaft.base.y = outY;
+      PARTS.g3.base.y = outY;
+      PARTS.hexCollar.base.y = outY;
+      PARTS.grubScrew.base.y = outY + 3.2;
+      PARTS.crankL.base.y = outY;
+      PARTS.crankR.base.y = outY;
+      PARTS.eyeletL.base.y = outY;
+      PARTS.eyeletR.base.y = outY;
+      PARTS.shortShaft.base.y = shortY;
+
+      if (mode === 'low') {
+        partInTray.g2_1 = false;
+        partInTray.g2_2 = false;
+        partInTray.spacer = true; // Spacer docks on Tray Slot 3
+        PARTS.g2_1.base.set(SLICE_X.g2_1_42, Y_AXIS_B, 0);
+        PARTS.g2_2.base.set(SLICE_X.g2_2_42, Y_AXIS_A, 0);
+        PARTS.g3.base.x = SLICE_X.g3_42;
+        PARTS.hexCollar.base.x = SLICE_X.collar;
+        PARTS.grubScrew.base.x = SLICE_X.collar;
+        PARTS.spacer.base.copy(TRAY_POS.slot3);
+      } else if (mode === 'med') {
+        partInTray.g2_1 = false;
+        partInTray.g2_2 = true; // G2_2 docks on Tray Slot 1
+        partInTray.spacer = true; // Spacer docks on Tray Slot 3
+        PARTS.g2_1.base.set(SLICE_X.g2_1_42, Y_AXIS_B, 0);
+        PARTS.g2_2.base.copy(TRAY_POS.slot1);
+        PARTS.g3.base.x = SLICE_X.g3_42; // G3 on Axis A at X=-4.2 meshes with G2_1's 12T barrel!
+        PARTS.hexCollar.base.x = SLICE_X.collar;
+        PARTS.grubScrew.base.x = SLICE_X.collar;
+        PARTS.spacer.base.copy(TRAY_POS.slot3);
+      } else {
+        partInTray.g2_1 = true; // G2_1 docks on Tray Slot 1
+        partInTray.g2_2 = true; // G2_2 docks on Tray Slot 2
+        partInTray.spacer = false; // Grey Spacer mounts onto Axis B at X = -2.0 mm!
+        PARTS.g2_1.base.copy(TRAY_POS.slot1);
+        PARTS.g2_2.base.copy(TRAY_POS.slot2);
+        PARTS.g3.base.x = SLICE_X.g3_high; // G3 shifts to X = +4.0 mm to mesh directly with G1's 12T pinion!
+        PARTS.hexCollar.base.x = SLICE_X.g3_high - 2.25;
+        PARTS.grubScrew.base.x = SLICE_X.g3_high - 2.25;
+        PARTS.spacer.base.set(-4.8, Y_AXIS_B, 0);
+      }
+
+      g1Obj.children[0].material = MAT.gearAccent;
+      g3Obj.children[0].material = MAT.gearAccent;
+    }
+
+    // =========================================================================
+    // 8. UI CONTROLS & AUTO-TOUR DIRECTOR
+    // =========================================================================
+    const sliderExplode = document.getElementById('slider-explode');
+    const explodePctEl = document.getElementById('explode-pct');
+    const sliderRpm = document.getElementById('slider-rpm');
+    const motorRpmVal = document.getElementById('motor-rpm-val');
+    const btnPlay = document.getElementById('btn-play');
+    const btnLabels = document.getElementById('btn-labels');
+    const btnHousing = document.getElementById('btn-housing');
+    const btnAutoTour = document.getElementById('btn-autotour');
+
+    function setExplodeTarget(val) {
+      SIM.explodeTarget = Math.max(0, Math.min(1, val));
+      sliderExplode.value = SIM.explodeTarget;
+    }
+
+    function setHousingMode(mode) {
+      SIM.housingMode = mode;
+      const applyMat = (built, mat, vis) => {
+        built.group.visible = vis;
+        built.shell.material = mat;
+        built.bosses.forEach(b => (b.material = mat));
+        built.lug.material = mat;
+      };
+
+      if (mode === 'cutaway') {
+        applyMat(m3Built, MAT.housingCutaway, true);
+        applyMat(m2Built, MAT.housingSolid, true);
+        btnHousing.textContent = '膠殼 M2/M3: 剖面透視';
+      } else if (mode === 'solid') {
+        applyMat(m3Built, MAT.housingSolid, true);
+        applyMat(m2Built, MAT.housingSolid, true);
+        btnHousing.textContent = '膠殼 M2/M3: 實體外殼';
+      } else {
+        applyMat(m3Built, MAT.housingCutaway, false);
+        applyMat(m2Built, MAT.housingSolid, false);
+        btnHousing.textContent = '膠殼 M2/M3: 已隱藏';
+      }
+    }
+
+    function updateAutoTourUI() {
+      if (SIM.autoTour) {
+        btnAutoTour.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition bg-[#e85d04] text-white shadow-sm';
+        btnAutoTour.innerHTML = `<span class="w-2 h-2 rounded-full bg-white animate-ping"></span><span>自動導覽 Auto Tour</span>`;
+      } else {
+        btnAutoTour.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200';
+        btnAutoTour.innerHTML = `<span class="w-2 h-2 rounded-full bg-slate-400"></span><span>手動操作中 (25s後恢復導覽)</span>`;
+        document.getElementById('virtual-cursor').style.opacity = '0';
+      }
+    }
+
+    function registerUserActivity() {
+      SIM.lastUserInputTime = performance.now();
+      if (SIM.autoTour) {
+        SIM.autoTour = false;
+        updateAutoTourUI();
+      }
+      camAnim = null;
+    }
+
+    renderer.domElement.addEventListener('pointerdown', registerUserActivity);
+    renderer.domElement.addEventListener('wheel', registerUserActivity, { passive: true });
+    window.addEventListener('keydown', registerUserActivity);
+
+    sliderExplode.addEventListener('input', (e) => {
+      registerUserActivity();
+      setExplodeTarget(parseFloat(e.target.value));
+    });
+
+    document.querySelectorAll('.stage-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        registerUserActivity();
+        const st = parseInt(btn.dataset.stage, 10);
+        setExplodeTarget(st * 0.25);
+        if (st >= 3) setFocusView('exploded');
+      });
+    });
+
+    document.getElementById('btn-assemble').addEventListener('click', () => {
+      registerUserActivity();
+      setExplodeTarget(0);
+      setFocusView('isometric');
+    });
+
+    document.getElementById('btn-explode').addEventListener('click', () => {
+      registerUserActivity();
+      setExplodeTarget(1);
+      setFocusView('exploded');
+    });
+
+    sliderRpm.addEventListener('input', (e) => {
+      registerUserActivity();
+      SIM.motorRPM = parseInt(e.target.value, 10);
+      motorRpmVal.textContent = `${SIM.motorRPM.toLocaleString()} RPM`;
+    });
+
+    btnPlay.addEventListener('click', () => {
+      registerUserActivity();
+      SIM.paused = !SIM.paused;
+      btnPlay.textContent = SIM.paused ? '▶' : '❚❚';
+    });
+
+    btnLabels.addEventListener('click', () => {
+      registerUserActivity();
+      SIM.showLabels = !SIM.showLabels;
+      btnLabels.textContent = `零件名稱與齒輪比: ${SIM.showLabels ? '開' : '關'}`;
+    });
+
+    btnHousing.addEventListener('click', () => {
+      registerUserActivity();
+      const order = ['cutaway', 'solid', 'hidden'];
+      setHousingMode(order[(order.indexOf(SIM.housingMode) + 1) % order.length]);
+    });
+
+    btnAutoTour.addEventListener('click', () => {
+      SIM.autoTour = !SIM.autoTour;
+      if (SIM.autoTour) {
+        SIM.tourTime = 0;
+        SIM.lastTourStepIndex = -1;
+      } else {
+        SIM.lastUserInputTime = performance.now();
+      }
+      updateAutoTourUI();
+    });
+
+    document.querySelectorAll('.gear-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        registerUserActivity();
+        applyGearModeConfiguration(btn.dataset.gear);
+      });
+    });
+
+    document.querySelectorAll('.focus-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        registerUserActivity();
+        setFocusView(btn.dataset.focus);
+      });
+    });
+
+    // Auto-Tour Script highlighting axial slicing, zero-collision cutaway, and 4-stage teardown
+    const TOUR_SCRIPT = [
+      { time: 0.0,  caption: '1. 整體總覽 (3/4 Isometric · 低速 203.7:1)', targetEl: '[data-focus="isometric"]', action: () => { setExplodeTarget(0); setHousingMode('cutaway'); applyGearModeConfiguration('low'); setFocusView('isometric'); } },
+      { time: 4.5,  caption: '2. 剖面軸向透視 (對照參考圖 c7c144 三切片零穿插)', targetEl: '[data-focus="cutaway"]', action: () => { setExplodeTarget(0); setFocusView('cutaway'); } },
+      { time: 9.0,  caption: '3. 皇冠齒嚙合特寫 (8T 小齒輪扣入朝左 38T 皇冠齒)', targetEl: '[data-focus="crown"]', action: () => { setExplodeTarget(0); setFocusView('crown'); } },
+      { time: 13.5, caption: '階段 1 & 2：退出曲軸臂、膠殼、螺絲與軸套', targetEl: '[data-stage="2"]', action: () => { setExplodeTarget(0.50); setFocusView('isometric'); } },
+      { time: 18.0, caption: '階段 3 & 4：沿雙軸與馬達 Z 軸全機爆炸展開', targetEl: '[data-stage="4"]', action: () => { setExplodeTarget(1.00); setFocusView('exploded'); } },
+      { time: 23.0, caption: '復原低速檔總覽 (203.7:1)', targetEl: '#btn-assemble', action: () => { applyGearModeConfiguration('low'); setExplodeTarget(0); setFocusView('isometric'); } }
+    ];
+
+    const vCursor = document.getElementById('virtual-cursor');
+    const vCaption = document.getElementById('cursor-caption');
+    let cursorPos = { x: window.innerWidth * 0.5, y: window.innerHeight * 0.5 };
+    let cursorTarget = { x: cursorPos.x, y: cursorPos.y };
+
+    function updateAutoTour(dt) {
+      if (!SIM.autoTour) {
+        if (performance.now() - SIM.lastUserInputTime > 25000) {
+          SIM.autoTour = true;
+          SIM.tourTime = 0;
+          SIM.lastTourStepIndex = -1;
+          updateAutoTourUI();
+        } else {
+          return;
+        }
+      }
+
+      SIM.tourTime = (SIM.tourTime + dt) % 27.5;
+      let stepIdx = 0;
+      for (let i = 0; i < TOUR_SCRIPT.length; i++) {
+        if (SIM.tourTime >= TOUR_SCRIPT[i].time) stepIdx = i;
+      }
+
+      const step = TOUR_SCRIPT[stepIdx];
+      if (stepIdx !== SIM.lastTourStepIndex) {
+        SIM.lastTourStepIndex = stepIdx;
+        step.action();
+
+        const targetDom = document.querySelector(step.targetEl);
+        if (targetDom) {
+          const rect = targetDom.getBoundingClientRect();
+          cursorTarget.x = rect.left + rect.width * 0.5;
+          cursorTarget.y = rect.top + rect.height * 0.5;
+        }
+
+        vCaption.textContent = step.caption;
+        vCaption.classList.remove('hidden');
+        vCursor.classList.remove('cursor-click');
+        void vCursor.offsetWidth;
+        vCursor.classList.add('cursor-click');
+      }
+
+      vCursor.style.opacity = '1';
+      cursorPos.x += (cursorTarget.x - cursorPos.x) * Math.min(1, dt * 6.5);
+      cursorPos.y += (cursorTarget.y - cursorPos.y) * Math.min(1, dt * 6.5);
+      vCursor.style.left = `${cursorPos.x}px`;
+      vCursor.style.top = `${cursorPos.y}px`;
+
+      if (!camAnim && SIM.focusTarget !== 'cutaway') {
+        const angle = dt * 0.11;
+        const offset = camera.position.clone().sub(controls.target);
+        offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), angle);
+        camera.position.copy(controls.target).add(offset);
+      }
+    }
+
+    // =========================================================================
+    // 9. MAIN RENDER LOOP
+    // =========================================================================
+    const telOutRpm = document.getElementById('tel-out-rpm');
+    const telTorque = document.getElementById('tel-torque');
+    const stage1Rpm = document.getElementById('stage1-rpm');
+    const stage2Rpm = document.getElementById('stage2-rpm');
+    const stage3Rpm = document.getElementById('stage3-rpm');
+    const barS1 = document.getElementById('bar-s1');
+    const barS2 = document.getElementById('bar-s2');
+    const barS3 = document.getElementById('bar-s3');
+
+    let lastTime = performance.now();
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+
+      // 1. Advance single driving motor variable theta_m
+      if (!SIM.paused && SIM.motorRPM > 0) {
+        const visualScale = 0.042;
+        const omega = (SIM.motorRPM / 60) * Math.PI * 2 * visualScale;
+        SIM.thetaMotor += omega * dt;
+      }
+
+      // 2. Smoothly interpolate 4-stage sequential Exploded Assembly
+      SIM.explodeCurrent += (SIM.explodeTarget - SIM.explodeCurrent) * Math.min(1, dt * 7.5);
+      const u = SIM.explodeCurrent;
+      const pct = Math.round(u * 100);
+
+      let stageLabel = '已組合';
+      if (pct > 0 && pct <= 25) stageLabel = '階段 1: 外殼/曲軸臂';
+      else if (pct > 25 && pct <= 50) stageLabel = '階段 2: 連接件/軸套';
+      else if (pct > 50 && pct <= 75) stageLabel = '階段 3: 傳動齒輪組';
+      else if (pct > 75) stageLabel = '階段 4: 核心電機';
+      explodePctEl.textContent = `${pct}% (${stageLabel})`;
+
+      for (const key in PARTS) {
+        const p = PARTS[key];
+        const localProgress = stageProgress(u, p.window);
+        const effectiveOffset = partInTray[key] ? new THREE.Vector3(0, 0, 0) : p.offset;
+        const targetPos = p.base.clone().addScaledVector(effectiveOffset, localProgress);
+        p.obj.position.lerp(targetPos, Math.min(1, dt * 14));
+      }
+
+      guideLines.forEach(line => {
+        line.visible = u > 0.02;
+        line.material.opacity = Math.min(0.85, u * 1.4);
+      });
+
+      // 3. Apply phase-locked kinematic rotations around exact axes
+      const kin = computeKinematics(SIM.thetaMotor, SIM.gearMode, SIM.motorRPM);
+
+      pinionMesh.rotation.z = kin.thetaPinion;
+      g1Obj.rotation.x = kin.thetaG1;
+
+      if (!partInTray.g2_1) {
+        g2_1Obj.rotation.set(kin.thetaG2_1, 0, 0);
+      } else {
+        g2_1Obj.rotation.set(0, 0, Math.PI / 2);
+      }
+
+      if (!partInTray.g2_2) {
+        g2_2Obj.rotation.set(kin.thetaG2_2, 0, 0);
+      } else {
+        g2_2Obj.rotation.set(0, 0, Math.PI / 2);
+      }
+
+      if (!partInTray.spacer) {
+        spacerObj.rotation.set(kin.thetaG3, 0, 0);
+      } else {
+        spacerObj.rotation.set(0, 0, Math.PI / 2);
+      }
+
+      g3Obj.rotation.x = kin.thetaG3;
+      collarMesh.rotation.x = kin.thetaG3;
+      longShaftObj.rotation.x = kin.thetaG3;
+
+      // Grub screw orbits with the Hex Collar around the active output axis
+      const outY = GEAR_MODES[SIM.gearMode].outputY;
+      const radialDist = 3.2 + stageProgress(u, PARTS.grubScrew.window) * 11.0;
+      grubMesh.position.y = outY + Math.cos(kin.thetaG3) * radialDist;
+      grubMesh.position.z = Math.sin(kin.thetaG3) * radialDist;
+      grubMesh.rotation.x = kin.thetaG3;
+
+      // Left & Right 4-hole Crank Arms mounted 180° out of phase
+      crankLObj.rotation.x = kin.thetaG3;
+      crankRObj.rotation.x = kin.thetaG3 + Math.PI;
+
+      // 4. Update Telemetry Panel
+      telOutRpm.textContent = `${kin.outputRPM.toFixed(1)} RPM`;
+      telTorque.textContent = `${kin.activeRatio.toFixed(1)}× (${kin.outputTorque.toFixed(1)} mN·m)`;
+
+      stage1Rpm.textContent = `${Math.round(kin.g1RPM)} RPM`;
+      stage2Rpm.textContent = `${Math.round(kin.g2aRPM)} RPM`;
+      stage3Rpm.textContent = `${kin.outputRPM.toFixed(1)} RPM`;
+
+      const rpmNorm = SIM.motorRPM / 12000;
+      barS1.style.width = `${Math.min(100, rpmNorm * 85)}%`;
+      barS2.style.width = `${Math.min(100, rpmNorm * 52)}%`;
+      barS3.style.width = `${Math.min(100, rpmNorm * (SIM.gearMode === 'high' ? 68 : SIM.gearMode === 'med' ? 36 : 18))}%`;
+
+      // 5. Camera preset transitions & Auto-Tour
+      if (camAnim) {
+        camAnim.progress = Math.min(1, camAnim.progress + dt * 1.6);
+        const ease = 1 - Math.pow(1 - camAnim.progress, 3);
+        camera.position.lerpVectors(camAnim.startPos, camAnim.endPos, ease);
+        controls.target.lerpVectors(camAnim.startTarget, camAnim.endTarget, ease);
+        if (camAnim.progress >= 1) camAnim = null;
+      }
+
+      updateAutoTour(dt);
+      controls.update();
+      updateCallouts();
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    window.onload = () => {
+      applyGearModeConfiguration('low');
+      setHousingMode('cutaway');
+      requestAnimationFrame(animate);
+    };
+  </script>
+</body>
+</html>

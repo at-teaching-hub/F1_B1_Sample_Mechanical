@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>四種機械運動 - 互動模擬器</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700&family=Noto+Sans+TC:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans TC', sans-serif;
+            background-color: #f1f5f9;
+        }
+        /* 自定義滑桿樣式 */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: currentColor;
+            cursor: pointer;
+            margin-top: -5px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: #e2e8f0;
+            border-radius: 3px;
+        }
+        .canvas-box {
+            position: relative;
+            width: 100%;
+            height: 220px;
+            background: radial-gradient(circle at center, #ffffff 0%, #f8fafc 100%);
+            border-radius: 0.75rem;
+            overflow: hidden;
+        }
+        .canvas-box canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); opacity: 0.8; }
+            100% { transform: scale(1.3); opacity: 0; }
+        }
+        .speaking-ring::after {
+            content: '';
+            position: absolute;
+            inset: -4px;
+            border-radius: 9999px;
+            border: 2px solid #3b82f6;
+            animation: pulse-ring 1s infinite;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased p-3 sm:p-6">
+
+    <div class="max-w-6xl mx-auto">
+        <!-- 頂部極簡標題與全域控制 -->
+        <header class="flex flex-wrap items-center justify-between gap-3 bg-white px-5 py-3.5 rounded-2xl shadow-sm border border-slate-200 mb-5">
+            <div class="flex items-center gap-2.5">
+                <span class="text-2xl">⚙️</span>
+                <h1 class="text-lg sm:text-xl font-bold text-slate-900">機械運動的四種方式</h1>
+            </div>
+            <div class="flex items-center gap-3">
+                <label class="inline-flex items-center cursor-pointer text-xs sm:text-sm font-medium text-slate-600 bg-slate-100 px-3 py-1.5 rounded-xl hover:bg-slate-200 transition">
+                    <input type="checkbox" id="showTrail" class="mr-1.5 rounded text-blue-600" checked>
+                    顯示箭頭軌跡
+                </label>
+                <button id="btnPlayPause" onclick="togglePlay()" class="px-4 py-1.5 bg-slate-800 hover:bg-slate-700 text-white text-xs sm:text-sm font-bold rounded-xl transition flex items-center gap-1.5 shadow-sm">
+                    <span id="playIcon">⏸️</span> <span id="playText">暫停</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- 四宮格主體 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+
+            <!-- 1. 直線運動 -->
+            <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border-2 border-blue-100 flex flex-col justify-between">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="px-2 py-0.5 bg-blue-100 text-blue-700 text-xs font-bold rounded-md">01</span>
+                            <h2 class="text-lg font-bold text-slate-900">直線運動</h2>
+                            <span class="text-sm font-semibold text-blue-600">Linear Motion</span>
+                            <button onclick="speakWord('Linear Motion', this)" title="點擊發音" class="relative w-7 h-7 rounded-full bg-blue-50 hover:bg-blue-100 text-blue-600 flex items-center justify-center transition">
+                                🔊
+                            </button>
+                        </div>
+                        <p class="text-xs sm:text-sm text-slate-500 mt-1">➡️ 沿直線向單一方向移動（例：裁紙機）</p>
+                    </div>
+                </div>
+
+                <div class="canvas-box border border-slate-100 mb-3" id="wrap-linear">
+                    <canvas id="canvas-linear"></canvas>
+                </div>
+
+                <div class="flex items-center justify-between bg-slate-50 px-3.5 py-2 rounded-xl text-xs">
+                    <span class="font-bold text-slate-600">推動速度：</span>
+                    <div class="flex items-center gap-2 w-44 text-blue-600">
+                        <input type="range" id="speed-linear" min="0.2" max="2.5" step="0.1" value="1.0" class="w-full">
+                        <span id="val-linear" class="font-mono font-bold w-8 text-right">1.0x</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. 旋轉運動 -->
+            <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border-2 border-emerald-100 flex flex-col justify-between">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 text-xs font-bold rounded-md">02</span>
+                            <h2 class="text-lg font-bold text-slate-900">旋轉運動</h2>
+                            <span class="text-sm font-semibold text-emerald-600">Rotary Motion</span>
+                            <button onclick="speakWord('Rotary Motion', this)" title="點擊發音" class="relative w-7 h-7 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-600 flex items-center justify-center transition">
+                                🔊
+                            </button>
+                        </div>
+                        <p class="text-xs sm:text-sm text-slate-500 mt-1">🔄 繞中心點作圓形轉動（例：電風扇）</p>
+                    </div>
+                </div>
+
+                <div class="canvas-box border border-slate-100 mb-3" id="wrap-rotary">
+                    <canvas id="canvas-rotary"></canvas>
+                </div>
+
+                <div class="flex items-center justify-between bg-slate-50 px-3.5 py-2 rounded-xl text-xs">
+                    <span class="font-bold text-slate-600">轉動速度：</span>
+                    <div class="flex items-center gap-2 w-44 text-emerald-600">
+                        <input type="range" id="speed-rotary" min="0.2" max="3.0" step="0.1" value="1.0" class="w-full">
+                        <span id="val-rotary" class="font-mono font-bold w-8 text-right">1.0x</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. 搖擺運動 -->
+            <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border-2 border-amber-100 flex flex-col justify-between">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="px-2 py-0.5 bg-amber-100 text-amber-700 text-xs font-bold rounded-md">03</span>
+                            <h2 class="text-lg font-bold text-slate-900">搖擺運動</h2>
+                            <span class="text-sm font-semibold text-amber-600">Oscillating Motion</span>
+                            <button onclick="speakWord('Oscillating Motion', this)" title="點擊發音" class="relative w-7 h-7 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-600 flex items-center justify-center transition">
+                                🔊
+                            </button>
+                        </div>
+                        <p class="text-xs sm:text-sm text-slate-500 mt-1">⛵ 繞中心前後作弧線擺動（例：盪鞦韆）</p>
+                    </div>
+                </div>
+
+                <div class="canvas-box border border-slate-100 mb-3" id="wrap-oscillating">
+                    <canvas id="canvas-oscillating"></canvas>
+                </div>
+
+                <div class="flex items-center justify-between bg-slate-50 px-3.5 py-2 rounded-xl text-xs">
+                    <span class="font-bold text-slate-600">搖擺幅度：</span>
+                    <div class="flex items-center gap-2 w-44 text-amber-600">
+                        <input type="range" id="amp-oscillating" min="15" max="60" step="5" value="40" class="w-full">
+                        <span id="val-oscillating" class="font-mono font-bold w-8 text-right">40°</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. 往復運動 -->
+            <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border-2 border-rose-100 flex flex-col justify-between">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="px-2 py-0.5 bg-rose-100 text-rose-700 text-xs font-bold rounded-md">04</span>
+                            <h2 class="text-lg font-bold text-slate-900">往復運動</h2>
+                            <span class="text-sm font-semibold text-rose-600">Reciprocating Motion</span>
+                            <button onclick="speakWord('Reciprocating Motion', this)" title="點擊發音" class="relative w-7 h-7 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 flex items-center justify-center transition">
+                                🔊
+                            </button>
+                        </div>
+                        <p class="text-xs sm:text-sm text-slate-500 mt-1">↕️ 沿直線上下或前後來回移動（例：線鋸機）</p>
+                    </div>
+                </div>
+
+                <div class="canvas-box border border-slate-100 mb-3" id="wrap-reciprocating">
+                    <canvas id="canvas-reciprocating"></canvas>
+                </div>
+
+                <div class="flex items-center justify-between bg-slate-50 px-3.5 py-2 rounded-xl text-xs">
+                    <span class="font-bold text-slate-600">往復速度：</span>
+                    <div class="flex items-center gap-2 w-44 text-rose-600">
+                        <input type="range" id="speed-reciprocating" min="0.2" max="2.5" step="0.1" value="1.0" class="w-full">
+                        <span id="val-reciprocating" class="font-mono font-bold w-8 text-right">1.0x</span>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 英文發音功能 (Web Speech API)
+        // ==========================================
+        function speakWord(text, btnElement) {
+            if (!('speechSynthesis' in window)) return;
+            
+            // 取消正在播放的語音
+            window.speechSynthesis.cancel();
+            
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'en-US';
+            utterance.rate = 0.9; // 稍微放慢方便學生聽清楚
+
+            // 視覺回饋動畫
+            document.querySelectorAll('.speaking-ring').forEach(el => el.classList.remove('speaking-ring'));
+            if (btnElement) {
+                btnElement.classList.add('speaking-ring');
+                utterance.onend = () => btnElement.classList.remove('speaking-ring');
+                utterance.onerror = () => btnElement.classList.remove('speaking-ring');
+            }
+
+            window.speechSynthesis.speak(utterance);
+        }
+
+        // ==========================================
+        // 2. 狀態與畫布初始化
+        // ==========================================
+        let isPlaying = true;
+        let lastTime = 0;
+
+        // 獨立的累計時間與參數
+        const state = {
+            linear: { t: 0, speed: 1.0 },
+            rotary: { t: 0, speed: 1.0 },
+            oscillating: { t: 0, amp: 40 },
+            reciprocating: { t: 0, speed: 1.0 }
+        };
+
+        const canvases = {
+            linear: { el: document.getElementById('canvas-linear'), wrap: document.getElementById('wrap-linear') },
+            rotary: { el: document.getElementById('canvas-rotary'), wrap: document.getElementById('wrap-rotary') },
+            oscillating: { el: document.getElementById('canvas-oscillating'), wrap: document.getElementById('wrap-oscillating') },
+            reciprocating: { el: document.getElementById('canvas-reciprocating'), wrap: document.getElementById('wrap-reciprocating') }
+        };
+
+        function resizeAllCanvases() {
+            const dpr = window.devicePixelRatio || 1;
+            Object.values(canvases).forEach(item => {
+                const width = item.wrap.clientWidth;
+                const height = item.wrap.clientHeight;
+                if (width > 0 && height > 0) {
+                    item.el.width = Math.round(width * dpr);
+                    item.el.height = Math.round(height * dpr);
+                }
+            });
+        }
+        window.addEventListener('resize', resizeAllCanvases);
+        // 監聽容器尺寸變化以確保隨時正確置中
+        const resizeObserver = new ResizeObserver(() => resizeAllCanvases());
+        Object.values(canvases).forEach(item => resizeObserver.observe(item.wrap));
+        function drawArrow(ctx, fromX, fromY, toX, toY, color = '#eab308', width = 4) {
+            const headlen = 10;
+            const angle = Math.atan2(toY - fromY, toX - fromX);
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.fillStyle = color;
+            ctx.lineWidth = width;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(fromX, fromY);
+            ctx.lineTo(toX, toY);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(toX, toY);
+            ctx.lineTo(toX - headlen * Math.cos(angle - Math.PI / 6), toY - headlen * Math.sin(angle - Math.PI / 6));
+            ctx.lineTo(toX - headlen * Math.cos(angle + Math.PI / 6), toY - headlen * Math.sin(angle + Math.PI / 6));
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawCurvedArrow(ctx, cx, cy, radius, startAngle, endAngle, ccw, color = '#eab308') {
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.fillStyle = color;
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            ctx.arc(cx, cy, radius, startAngle, endAngle, ccw);
+            ctx.stroke();
+
+            const tipX = cx + radius * Math.cos(endAngle);
+            const tipY = cy + radius * Math.sin(endAngle);
+            const tangent = endAngle + (ccw ? -Math.PI / 2 : Math.PI / 2);
+            const headlen = 9;
+            ctx.beginPath();
+            ctx.moveTo(tipX, tipY);
+            ctx.lineTo(tipX - headlen * Math.cos(tangent - Math.PI / 6), tipY - headlen * Math.sin(tangent - Math.PI / 6));
+            ctx.lineTo(tipX - headlen * Math.cos(tangent + Math.PI / 6), tipY - headlen * Math.sin(tangent + Math.PI / 6));
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        }
+
+        // ==========================================
+        // 4. 四種具象趣味動畫繪製
+        // ==========================================
+
+        // (1) 裁紙機直線切割
+        function renderLinear(ctx, w, h, t, showTrail) {
+            const cx = w / 2;
+            const cy = h / 2 + 15;
+            const trackW = Math.min(w * 0.72, 260);
+            const startX = cx - trackW / 2;
+            const endX = cx + trackW / 2;
+
+            // 裁紙機底板與網格線
+            ctx.fillStyle = '#334155';
+            ctx.beginPath();
+            ctx.roundRect(startX - 20, cy + 5, trackW + 40, 42, 6);
+            ctx.fill();
+
+            // 白紙
+            const progress = (t * 0.5) % 1;
+            const curX = startX + progress * trackW;
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(startX - 5, cy + 10, trackW + 10, 26);
+            
+            // 已切割的紅線痕跡
+            ctx.strokeStyle = '#ef4444';
+            ctx.setLineDash([4, 3]);
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(startX, cy + 16);
+            ctx.lineTo(curX, cy + 16);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // 金屬滑軌
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillRect(startX - 15, cy - 4, trackW + 30, 8);
+
+            // 推動刀頭與可愛小手
+            ctx.fillStyle = '#2563eb';
+            ctx.beginPath();
+            ctx.roundRect(curX - 16, cy - 18, 32, 26, 6);
+            ctx.fill();
+            ctx.fillStyle = '#1d4ed8';
+            ctx.fillRect(curX - 7, cy - 26, 14, 8);
+
+            // 軌跡與黃色箭頭
+            if (showTrail) {
+                ctx.save();
+                ctx.setLineDash([5, 5]);
+                ctx.strokeStyle = '#3b82f6';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(startX, cy - 42);
+                ctx.lineTo(endX, cy - 42);
+                ctx.stroke();
+                ctx.restore();
+
+                drawArrow(ctx, curX - 20, cy - 42, curX + 30, cy - 42, '#eab308', 4);
+            }
+        }
+
+        // (2) 電風扇葉片旋轉
+        function renderRotary(ctx, w, h, t, showTrail) {
+            const cx = w / 2;
+            const cy = h / 2 - 5;
+            const radius = Math.min(w, h) * 0.32;
+            const angle = t * 3.0;
+
+            // 風扇底座與支架
+            ctx.fillStyle = '#64748b';
+            ctx.fillRect(cx - 6, cy, 12, radius + 32);
+            ctx.fillStyle = '#334155';
+            ctx.beginPath();
+            ctx.roundRect(cx - 35, cy + radius + 26, 70, 12, 6);
+            ctx.fill();
+
+            // 風扇保護網外框
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(cx, cy, radius + 8, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // 旋轉扇葉 (4片葉片，其中1片亮色標記方便觀察圈數)
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(angle);
+            for (let i = 0; i < 4; i++) {
+                ctx.rotate(Math.PI / 2);
+                ctx.fillStyle = i === 0 ? '#059669' : '#34d399';
+                ctx.beginPath();
+                ctx.ellipse(radius * 0.48, 0, radius * 0.42, radius * 0.18, 0.2, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+
+            // 中心馬達蓋
+            ctx.fillStyle = '#065f46';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 12, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 軌跡與圓弧箭頭
+            if (showTrail) {
+                drawCurvedArrow(ctx, cx, cy, radius + 18, -Math.PI / 3, Math.PI / 4, false, '#eab308');
+            }
+        }
+
+        // (3) 公園鞦韆搖擺
+        function renderOscillating(ctx, w, h, t, ampDeg, showTrail) {
+            const cx = w / 2;
+            const pivotY = 26;
+            const ropeLen = h * 0.56;
+            const maxRad = (ampDeg * Math.PI) / 180;
+            const curAngle = Math.sin(t * 2.5) * maxRad;
+
+            const seatX = cx + Math.sin(curAngle) * ropeLen;
+            const seatY = pivotY + Math.cos(curAngle) * ropeLen;
+
+            // 藍色鞦韆A字架
+            ctx.strokeStyle = '#0284c7';
+            ctx.lineWidth = 6;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(cx - 65, pivotY);
+            ctx.lineTo(cx + 65, pivotY);
+            // 兩側支架腳
+            ctx.moveTo(cx - 55, pivotY);
+            ctx.lineTo(cx - 80, h - 15);
+            ctx.moveTo(cx + 55, pivotY);
+            ctx.lineTo(cx + 80, h - 15);
+            ctx.stroke();
+
+            // 鞦韆繩索
+            ctx.strokeStyle = '#64748b';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(cx, pivotY);
+            ctx.lineTo(seatX, seatY);
+            ctx.stroke();
+
+            // 支點
+            ctx.fillStyle = '#1e293b';
+            ctx.beginPath();
+            ctx.arc(cx, pivotY, 5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 鞦韆座椅與開心笑臉小球人
+            ctx.save();
+            ctx.translate(seatX, seatY);
+            ctx.rotate(-curAngle);
+            // 木板
+            ctx.fillStyle = '#b45309';
+            ctx.fillRect(-14, 0, 28, 5);
+            // 可愛人物頭像
+            ctx.fillStyle = '#f59e0b';
+            ctx.beginPath();
+            ctx.arc(0, -11, 10, 0, Math.PI * 2);
+            ctx.fill();
+            // 眼睛與微笑
+            ctx.fillStyle = '#1e293b';
+            ctx.beginPath();
+            ctx.arc(-3, -13, 1.5, 0, Math.PI * 2);
+            ctx.arc(3, -13, 1.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(0, -10, 4, 0.1 * Math.PI, 0.9 * Math.PI);
+            ctx.stroke();
+            ctx.restore();
+
+            // 弧線軌跡與雙向弧形箭頭
+            if (showTrail) {
+                ctx.save();
+                ctx.setLineDash([4, 4]);
+                ctx.strokeStyle = '#d97706';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(cx, pivotY, ropeLen, Math.PI / 2 - maxRad, Math.PI / 2 + maxRad);
+                ctx.stroke();
+                ctx.restore();
+
+                const arrowR = ropeLen + 20;
+                drawCurvedArrow(ctx, cx, pivotY, arrowR, Math.PI/2 - 0.3, Math.PI/2 + 0.3, false, '#eab308');
+                drawCurvedArrow(ctx, cx, pivotY, arrowR, Math.PI/2 + 0.3, Math.PI/2 - 0.3, true, '#eab308');
+            }
+        }
+
+        // (4) 電動線鋸機上下往復切割木板
+        function renderReciprocating(ctx, w, h, t, showTrail) {
+            const cx = w / 2 - 15;
+            const cy = h / 2;
+            const stroke = 24;
+            const offsetY = Math.sin(t * 4.5) * stroke;
+            const bladeY = cy + offsetY;
+
+            // 線鋸機 C 型機臂
+            ctx.strokeStyle = '#10b981';
+            ctx.lineWidth = 14;
+            ctx.lineJoin = 'round';
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - 55);
+            ctx.lineTo(cx + 85, cy - 55);
+            ctx.lineTo(cx + 85, cy + 55);
+            ctx.lineTo(cx, cy + 55);
+            ctx.stroke();
+
+            // 工作平台
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillRect(cx - 35, cy + 12, 85, 8);
+
+            // 待切割的小木塊
+            ctx.fillStyle = '#d97706';
+            ctx.fillRect(cx - 22, cy + 2, 42, 10);
+
+            // 上下往復移動的鋸條
+            ctx.strokeStyle = '#475569';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(cx, bladeY - 32);
+            ctx.lineTo(cx, bladeY + 32);
+            ctx.stroke();
+
+            // 鋸齒裝飾
+            ctx.fillStyle = '#e11d48';
+            for (let y = bladeY - 12; y <= bladeY + 12; y += 6) {
+                ctx.beginPath();
+                ctx.moveTo(cx - 1, y);
+                ctx.lineTo(cx - 6, y + 3);
+                ctx.lineTo(cx - 1, y + 6);
+                ctx.fill();
+            }
+
+            // 軌跡與上下雙向直線箭頭
+            if (showTrail) {
+                const arrowX = cx - 48;
+                ctx.save();
+                ctx.setLineDash([4, 4]);
+                ctx.strokeStyle = '#e11d48';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(arrowX, cy - stroke - 8);
+                ctx.lineTo(arrowX, cy + stroke + 8);
+                ctx.stroke();
+                ctx.restore();
+
+                drawArrow(ctx, arrowX, cy, arrowX, cy - stroke - 8, '#eab308', 3.5);
+                drawArrow(ctx, arrowX, cy, arrowX, cy + stroke + 8, '#eab308', 3.5);
+            }
+        }
+
+        // ==========================================
+        // 5. 主動畫迴圈與控制項綁定
+        // ==========================================
+        function animate(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            const dt = (timestamp - lastTime) / 1000;
+            lastTime = timestamp;
+
+            if (isPlaying) {
+                state.linear.t += dt * state.linear.speed;
+                state.rotary.t += dt * state.rotary.speed;
+                state.oscillating.t += dt;
+                state.reciprocating.t += dt * state.reciprocating.speed;
+            }
+
+            const showTrail = document.getElementById('showTrail').checked;
+            const dpr = window.devicePixelRatio || 1;
+
+            // 繪製四個獨立畫布
+            Object.entries(canvases).forEach(([key, item]) => {
+                const width = item.wrap.clientWidth;
+                const height = item.wrap.clientHeight;
+                if (width === 0 || height === 0) return;
+
+                // 若畫布解析度尚未同步，即時校正
+                const targetW = Math.round(width * dpr);
+                const targetH = Math.round(height * dpr);
+                if (item.el.width !== targetW || item.el.height !== targetH) {
+                    item.el.width = targetW;
+                    item.el.height = targetH;
+                }
+
+                const ctx = item.el.getContext('2d');
+                ctx.save();
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                ctx.clearRect(0, 0, width, height);
+
+                if (key === 'linear') renderLinear(ctx, width, height, state.linear.t, showTrail);
+                if (key === 'rotary') renderRotary(ctx, width, height, state.rotary.t, showTrail);
+                if (key === 'oscillating') renderOscillating(ctx, width, height, state.oscillating.t, state.oscillating.amp, showTrail);
+                if (key === 'reciprocating') renderReciprocating(ctx, width, height, state.reciprocating.t, showTrail);
+                ctx.restore();
+            });
+
+            requestAnimationFrame(animate);
+        }
+
+        function togglePlay() {
+            isPlaying = !isPlaying;
+            document.getElementById('playIcon').textContent = isPlaying ? '⏸️' : '▶️';
+            document.getElementById('playText').textContent = isPlaying ? '暫停' : '繼續';
+        }
+
+        // 綁定四個獨立滑桿
+        document.getElementById('speed-linear').addEventListener('input', e => {
+            state.linear.speed = parseFloat(e.target.value);
+            document.getElementById('val-linear').textContent = state.linear.speed.toFixed(1) + 'x';
+        });
+
+        document.getElementById('speed-rotary').addEventListener('input', e => {
+            state.rotary.speed = parseFloat(e.target.value);
+            document.getElementById('val-rotary').textContent = state.rotary.speed.toFixed(1) + 'x';
+        });
+
+        document.getElementById('amp-oscillating').addEventListener('input', e => {
+            state.oscillating.amp = parseInt(e.target.value);
+            document.getElementById('val-oscillating').textContent = state.oscillating.amp + '°';
+        });
+
+        document.getElementById('speed-reciprocating').addEventListener('input', e => {
+            state.reciprocating.speed = parseFloat(e.target.value);
+            document.getElementById('val-reciprocating').textContent = state.reciprocating.speed.toFixed(1) + 'x';
+        });
+
+        window.onload = function() {
+            resizeAllCanvases();
+            requestAnimationFrame(animate);
+        };
+    </script>
+</body>
+</html>

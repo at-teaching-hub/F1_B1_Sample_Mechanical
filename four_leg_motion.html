@@ -1,0 +1,1234 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>四足步行機械人 - 3D 互動組裝爆炸圖 (P.21-29)</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Three.js 與 OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <!-- 引入 Google Fonts (Noto Sans TC & Inter) -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans TC', sans-serif;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        /* 自訂滑桿樣式 */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 20px;
+            width: 20px;
+            border-radius: 50%;
+            background: #3b82f6;
+            cursor: pointer;
+            margin-top: -7px;
+            box-shadow: 0 2px 6px rgba(59, 130, 246, 0.5);
+            transition: transform 0.15s ease;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: #cbd5e1;
+            border-radius: 999px;
+        }
+        .dark input[type=range]::-webkit-slider-runnable-track {
+            background: #475569;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 h-screen w-screen flex flex-col">
+
+    <!-- 頂部標題與狀態列 -->
+    <header class="bg-slate-800/90 backdrop-blur-md border-b border-slate-700 px-4 py-3 flex flex-wrap items-center justify-between gap-2 z-10 shadow-md">
+        <div class="flex items-center gap-3">
+            <div class="bg-blue-600 p-2 rounded-xl shadow-inner">
+                <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 10l-2 1m0 0l-2-1m2 1v2.5M20 7l-2 1m2-1l-2-1m2 1v2.5M14 4l-2-1-2 1M4 7l2-1M4 7l2 1M4 7v2.5M12 21l-2-1m2 1l2-1m-2 1v-2.5M6 18l-2-1v-2.5M18 18l2-1v-2.5"></path>
+                </svg>
+            </div>
+            <div>
+                <h1 class="text-base sm:text-lg font-bold tracking-wide text-white">四足交叉式連桿步行機械人</h1>
+                <p class="text-xs text-slate-400">參考活動冊 P.21–29 組裝步驟｜3D 互動爆炸圖與連桿模擬</p>
+            </div>
+        </div>
+
+        <!-- 右側功能按鈕群 -->
+        <div class="flex items-center gap-2">
+            <button id="btn-walk" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow transition flex items-center gap-1.5">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                <span>啟動步行模擬</span>
+            </button>
+            <button id="btn-labels" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-medium bg-slate-700 hover:bg-slate-600 text-slate-200 transition">
+                隱藏零件標籤
+            </button>
+            <button id="btn-reset-cam" class="p-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 transition" title="重設視角">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- 主畫布與浮動控制面板 -->
+    <main class="relative flex-1 w-full h-full overflow-hidden">
+        <!-- 3D 渲染容器 -->
+        <div id="canvas-container" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
+
+        <!-- 3D 標籤覆蓋層 -->
+        <div id="labels-container" class="pointer-events-none absolute inset-0 overflow-hidden"></div>
+
+        <!-- 左上角：組裝步驟說明卡片 (對應 P.22 - P.29) -->
+        <div class="absolute top-4 left-4 w-72 sm:w-80 bg-slate-800/85 backdrop-blur-md border border-slate-700/80 rounded-2xl p-4 shadow-xl transition-all">
+            <div class="flex items-center justify-between mb-2">
+                <span id="step-badge" class="px-2.5 py-0.5 text-xs font-bold rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/30">
+                    全機組裝總覽
+                </span>
+                <span id="page-ref" class="text-xs text-slate-400 font-mono">P.22 - P.29</span>
+            </div>
+            <h2 id="step-title" class="text-sm sm:text-base font-bold text-white mb-1.5">完整結構與爆炸圖檢視</h2>
+            <p id="step-desc" class="text-xs sm:text-sm text-slate-300 leading-relaxed mb-3">
+                拖曳下方「爆炸展開程度」滑桿，或點擊步驟按鈕，檢視各組件（長方形底座、U型支架、馬達齒輪箱、曲軸、連桿、足件、墊圈與雙螺帽）的裝配關係。
+            </p>
+            
+            <!-- 步驟快速切換按鈕 -->
+            <div class="flex flex-wrap gap-1.5 pt-2 border-t border-slate-700/70">
+                <button data-step="0" class="step-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-blue-600 text-white transition">總覽</button>
+                <button data-step="1" class="step-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-700 hover:bg-slate-600 text-slate-300 transition">1.馬達曲軸</button>
+                <button data-step="2" class="step-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-700 hover:bg-slate-600 text-slate-300 transition">2-3.底座支架</button>
+                <button data-step="3" class="step-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-700 hover:bg-slate-600 text-slate-300 transition">5-6.後足連桿</button>
+                <button data-step="4" class="step-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-700 hover:bg-slate-600 text-slate-300 transition">7-8.前足雙螺帽</button>
+            </div>
+        </div>
+
+        <!-- 右上角：P.29 雙螺帽防鬆原理圖解小卡 -->
+        <div class="hidden md:block absolute top-4 right-4 w-64 bg-slate-800/85 backdrop-blur-md border border-slate-700/80 rounded-2xl p-3.5 shadow-xl">
+            <h3 class="text-xs font-bold text-amber-400 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                P.29 固定轉動組件要訣
+            </h3>
+            <ul class="text-xs text-slate-300 space-y-1.5 leading-snug">
+                <li>• <span class="text-emerald-400 font-semibold">組件間加墊圈</span>：減少連桿與足件轉動時的摩擦力。</li>
+                <li>• <span class="text-amber-300 font-semibold">雙螺帽互鎖 (F & G)</span>：內側螺帽 F 輕鎖保留活動空間，再用尖嘴鉗夾住 F，扭緊外側螺帽 G 防鬆脫。</li>
+                <li>• <span class="text-rose-400 font-semibold">曲軸方向相反</span>：左右兩側曲軸呈 180° 相反方向安裝。</li>
+            </ul>
+        </div>
+
+        <!-- 底部控制列：爆炸滑桿與播放控制 -->
+        <div class="absolute bottom-4 left-1/2 -translate-x-1/2 w-[92%] max-w-2xl bg-slate-800/90 backdrop-blur-md border border-slate-700 rounded-2xl px-4 py-3 shadow-2xl flex flex-col sm:flex-row items-center gap-3 sm:gap-5">
+            <div class="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-start">
+                <button id="btn-play-explode" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold shadow flex items-center gap-1.5 transition shrink-0">
+                    <svg id="icon-play" class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"></path></svg>
+                    <span id="text-play-explode">自動組裝動畫</span>
+                </button>
+                <span id="explode-percent" class="text-xs font-mono font-bold text-blue-400 sm:hidden">爆炸度: 65%</span>
+            </div>
+
+            <div class="flex-1 w-full flex items-center gap-3">
+                <span class="text-xs text-slate-400 shrink-0">組合</span>
+                <input id="explode-slider" type="range" min="0" max="100" value="65" class="w-full">
+                <span class="text-xs text-slate-400 shrink-0">爆炸</span>
+            </div>
+
+            <span id="explode-percent-desktop" class="hidden sm:inline-block text-xs font-mono font-bold text-blue-400 w-12 text-right">65%</span>
+        </div>
+    </main>
+
+    <script>
+        /**
+         * 四足交叉式連桿步行機械人 - 3D 互動組裝爆炸圖
+         * 依據東華三院張明添中學《中一科藝創建師習作》P.21 - P.29 規格建立
+         * 比例尺：1 Three.js 單位 = 10 mm
+         */
+
+        // --- 全域變數與狀態 ---
+        let scene, camera, renderer, controls;
+        let explodeFactor = 0.65; // 0 = 完全組裝, 1 = 完全爆炸
+        let isAutoExploding = false;
+        let autoExplodeDir = -1; // -1 往組裝方向, 1 往爆炸方向
+        let isWalking = false;
+        let crankAngle = 0.4; // 曲軸旋轉角度 (弧度)
+        let showLabels = true;
+        let currentStep = 0;
+
+        // 儲存所有可動畫零件的清單
+        const parts = [];
+        // 儲存需要跟隨連桿機構運動的動態組件參考
+        const mechanism = {
+            leftCrankGroup: null,
+            rightCrankGroup: null,
+            leftRearFoot: null,
+            rightRearFoot: null,
+            leftFrontFoot: null,
+            rightFrontFoot: null,
+            leftLowerLink: null,  // 藍色：曲軸 -> 前足上孔 (P.12 左搖桿/浮桿)
+            rightLowerLink: null,
+            leftUpperLink: null,  // 紅色：後足上孔 -> 前足中孔
+            rightUpperLink: null,
+            rearCrankStack: null, // 左側後曲軸末端緊固件
+            rearTopStack: null,   // 左側後足上孔緊固件
+            frontTopStack: null   // 左側前足上孔緊固件
+        };
+
+        // 步驟教學資料庫 (對應課本 P.22 - P.29)
+        const stepData = [
+            {
+                badge: "全機組裝總覽",
+                ref: "P.22 - P.29",
+                title: "完整結構與爆炸圖檢視",
+                desc: "拖曳下方「爆炸展開程度」滑桿，或點擊步驟按鈕，檢視各組件（長方形底座、U型支架、馬達齒輪箱、曲軸、連桿、足件、墊圈與雙螺帽）的裝配關係。",
+                camPos: [16, 12, 18],
+                camTarget: [0, 1.5, 0]
+            },
+            {
+                badge: "步驟 1",
+                ref: "P.22",
+                title: "馬達齒輪箱與反向曲軸組裝",
+                desc: "裝配高速齒輪箱 (16.6:1)，將 20mm 螺絲固定於曲軸臂第一格並加裝分隔螺帽。關鍵：左右兩側曲軸必須呈 180° 相反方向安裝！",
+                camPos: [-11, 6, 11],
+                camTarget: [-5.5, 1.8, 0]
+            },
+            {
+                badge: "步驟 2 - 4",
+                ref: "P.22 - P.23",
+                title: "結合長方形底座、U型鋁支架與連桿",
+                desc: "利用 10mm 螺絲由下往上將齒輪箱鎖在長方形亞加力底座後端；12mm 螺絲將 105mm 鋁製 U 型支架固定於前端；將 4 條萬能組合膠條裁成 143mm。",
+                camPos: [10, 9, 13],
+                camTarget: [0, 1.0, 0]
+            },
+            {
+                badge: "步驟 5 - 6",
+                ref: "P.24 - P.25",
+                title: "安裝後足件與交叉連桿",
+                desc: "將扇形後足件與下連桿（藍色）套入曲軸螺絲，組件間加入墊圈（介子）並用雙螺帽互鎖。再以 15mm 螺絲由內向外穿出，連接後足上方與上連桿（紅色）。",
+                camPos: [-10, 8, 12],
+                camTarget: [-5.2, 2.2, 1.8]
+            },
+            {
+                badge: "步驟 7 - 8",
+                ref: "P.26 - P.29",
+                title: "連接前足件與雙螺帽防鬆法",
+                desc: "在連桿與 U 型支架間放入墊圈，以 12mm 螺絲穿過支架、上連桿、墊圈及前足中孔，最後將下連桿連接前足頂部，使用雙螺帽互鎖法確保活動順暢不鬆脫。",
+                camPos: [11, 7, 12],
+                camTarget: [5.5, 2.2, 1.8]
+            }
+        ];
+
+        // --- 幾何尺寸常數 (單位: 10mm) ---
+        const DIM = {
+            baseLength: 16.5,     // 165mm 亞加力底座
+            baseWidth: 4.6,       // 46mm
+            baseThick: 0.3,       // 3mm 亞加力膠片
+            gearboxPosX: -5.8,    // 馬達齒輪箱中心 X
+            axleY: 1.85,          // 六角軸中心高度 Y
+            axleHalfSpan: 5.0,    // 100mm 車軸半長 = 50mm
+            crankRadius: 0.9,     // 曲軸第一格半徑 ~9mm
+            uBracketPosX: 6.2,    // 前端 U 型鋁支架 X
+            uBracketSpan: 4.5,    // U 型支架內寬 45mm
+            uHoleY: 2.3,          // U 型支架側孔高度 ~23mm
+            linkLength: 14.3,     // 裁切後連桿長度 143mm
+            footHeight: 6.8,      // 扇形足件總高
+            footTopOffset: 3.2,   // 足件中孔至頂孔距離 32mm
+            footBottomOffset: 3.3 // 足件中孔至腳底距離 33mm
+        };
+
+        // --- 初始化 Three.js 場景 ---
+        function init() {
+            const container = document.getElementById('canvas-container');
+
+            // 1. 場景與霧效
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0f172a);
+            scene.fog = new THREE.FogExp2(0x0f172a, 0.015);
+
+            // 2. 相機
+            camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 200);
+            camera.position.set(16, 12, 18);
+
+            // 3. 渲染器
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            // 4. 軌道控制器 (支援滑鼠與觸控)
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.06;
+            controls.target.set(0, 1.5, 0);
+            controls.maxDistance = 45;
+            controls.minDistance = 6;
+
+            // 5. 燈光設置
+            setupLights();
+
+            // 6. 建立地面參考網格
+            const gridHelper = new THREE.GridHelper(36, 36, 0x334155, 0x1e293b);
+            gridHelper.position.y = -2.2;
+            scene.add(gridHelper);
+
+            // 7. 建構所有機械人 3D 零件
+            buildRobotParts();
+
+            // 8. 初始更新一次運動學與爆炸位置
+            updateKinematics(crankAngle);
+            applyExplosion(explodeFactor);
+
+            // 9. 綁定事件監聽器
+            setupUIEvents();
+            window.addEventListener('resize', onWindowResize);
+
+            // 10. 啟動主動畫迴圈
+            animate();
+        }
+
+        function setupLights() {
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
+            dirLight.position.set(12, 22, 15);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 2048;
+            dirLight.shadow.mapSize.height = 2048;
+            dirLight.shadow.camera.near = 2;
+            dirLight.shadow.camera.far = 50;
+            const d = 14;
+            dirLight.shadow.camera.left = -d;
+            dirLight.shadow.camera.right = d;
+            dirLight.shadow.camera.top = d;
+            dirLight.shadow.camera.bottom = -d;
+            scene.add(dirLight);
+
+            const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.45);
+            fillLight.position.set(-15, 8, -12);
+            scene.add(fillLight);
+        }
+
+        // --- 材質庫 ---
+        const MAT = {
+            acrylicGreen: new THREE.MeshPhysicalMaterial({
+                color: 0x10b981,
+                transparent: true,
+                opacity: 0.72,
+                roughness: 0.15,
+                metalness: 0.05,
+                transmission: 0.25,
+                side: THREE.DoubleSide
+            }),
+            acrylicFoot: new THREE.MeshPhysicalMaterial({
+                color: 0x991b1b, // 課本 P.1 & P.12 暗紅褐色透明亞加力腳
+                transparent: true,
+                opacity: 0.80,
+                roughness: 0.18,
+                metalness: 0.05,
+                side: THREE.DoubleSide
+            }),
+            aluminum: new THREE.MeshStandardMaterial({
+                color: 0xd1d5db,
+                roughness: 0.32,
+                metalness: 0.85
+            }),
+            gearboxGrey: new THREE.MeshStandardMaterial({
+                color: 0x9ca3af,
+                roughness: 0.45,
+                metalness: 0.2
+            }),
+            gearYellow: new THREE.MeshStandardMaterial({
+                color: 0xfacc15,
+                roughness: 0.35,
+                metalness: 0.3
+            }),
+            motorBlue: new THREE.MeshStandardMaterial({
+                color: 0x0284c7,
+                roughness: 0.4,
+                metalness: 0.3
+            }),
+            linkBlue: new THREE.MeshStandardMaterial({
+                color: 0x2563eb, // 課本 P.12 藍色萬能組合膠條
+                roughness: 0.35,
+                metalness: 0.1
+            }),
+            linkRed: new THREE.MeshStandardMaterial({
+                color: 0xdc2626, // 課本 P.12 紅色萬能組合膠條
+                roughness: 0.35,
+                metalness: 0.1
+            }),
+            brass: new THREE.MeshStandardMaterial({
+                color: 0xf59e0b,
+                roughness: 0.28,
+                metalness: 0.85
+            }),
+            steel: new THREE.MeshStandardMaterial({
+                color: 0xe2e8f0,
+                roughness: 0.25,
+                metalness: 0.9
+            })
+        };
+
+        // --- 註冊零件的輔助函式 ---
+        function registerPart(mesh, assembledPos, explodedOffset, stepGroup, labelText = null) {
+            mesh.userData.assembledPos = assembledPos.clone();
+            mesh.userData.explodedOffset = explodedOffset.clone();
+            mesh.userData.stepGroup = stepGroup;
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            scene.add(mesh);
+
+            let labelEl = null;
+            if (labelText) {
+                labelEl = document.createElement('div');
+                labelEl.className = 'absolute px-2 py-0.5 text-[11px] font-medium bg-slate-900/85 text-slate-100 border border-slate-600/80 rounded-md shadow whitespace-nowrap transition-opacity duration-200 -translate-x-1/2 -translate-y-1/2';
+                labelEl.textContent = labelText;
+                document.getElementById('labels-container').appendChild(labelEl);
+            }
+
+            parts.push({ mesh, labelEl, stepGroup });
+            return mesh;
+        }
+
+        // --- 建立所有機械人組件 ---
+        function buildRobotParts() {
+            // 1. 亞加力膠片長方形底座 (P.13 & P.22)
+            const baseMesh = createAcrylicBase();
+            registerPart(
+                baseMesh,
+                new THREE.Vector3(0, 0, 0),
+                new THREE.Vector3(0, -3.2, 0),
+                2,
+                "長方形亞加力底座"
+            );
+
+            // 2. 12mm 扁鋁 U 型支架 (P.13 & P.23)
+            const uBracketMesh = createUBracket();
+            registerPart(
+                uBracketMesh,
+                new THREE.Vector3(DIM.uBracketPosX, DIM.baseThick / 2, 0),
+                new THREE.Vector3(2.8, 3.8, 0),
+                2,
+                "12mm U型鋁支架"
+            );
+
+            // 3. 田宮 TA-70093 高速馬達齒輪箱主體 (P.7 & P.22)
+            const gearboxGroup = createTamiyaGearbox();
+            registerPart(
+                gearboxGroup,
+                new THREE.Vector3(DIM.gearboxPosX, DIM.baseThick / 2, 0),
+                new THREE.Vector3(-2.8, 3.5, 0),
+                1,
+                "田宮70093馬達齒輪箱"
+            );
+
+            // 4. 底座與 U 型支架 / 齒輪箱的固定螺絲與螺帽 (P.22-23 步驟2-3)
+            buildBaseFasteners();
+
+            // 5. 左右兩側反向曲軸臂與 20mm 曲軸螺絲 (P.22 步驟1)
+            const leftCrank = createCrankAssembly(1);
+            registerPart(
+                leftCrank,
+                new THREE.Vector3(DIM.gearboxPosX + 0.6, DIM.axleY, 2.75),
+                new THREE.Vector3(-2.8, 1.5, 4.5),
+                1,
+                "曲軸臂 (左側)"
+            );
+            mechanism.leftCrankGroup = leftCrank;
+
+            const rightCrank = createCrankAssembly(-1);
+            registerPart(
+                rightCrank,
+                new THREE.Vector3(DIM.gearboxPosX + 0.6, DIM.axleY, -2.75),
+                new THREE.Vector3(-2.8, 1.5, -4.5),
+                1,
+                "反向曲軸臂 (180°)"
+            );
+            mechanism.rightCrankGroup = rightCrank;
+
+            // 6. 四片扇形亞加力足件 (P.12 & P.24-28)
+            const leftRearFoot = createSectorFoot();
+            registerPart(
+                leftRearFoot,
+                new THREE.Vector3(DIM.gearboxPosX + 0.6, DIM.axleY, 3.35),
+                new THREE.Vector3(-2.8, 0.5, 6.8),
+                3,
+                "後足件 (亞加力)"
+            );
+            mechanism.leftRearFoot = leftRearFoot;
+
+            const rightRearFoot = createSectorFoot();
+            registerPart(
+                rightRearFoot,
+                new THREE.Vector3(DIM.gearboxPosX + 0.6, DIM.axleY, -3.35),
+                new THREE.Vector3(-2.8, 0.5, -6.8),
+                3
+            );
+            mechanism.rightRearFoot = rightRearFoot;
+
+            const leftFrontFoot = createSectorFoot();
+            registerPart(
+                leftFrontFoot,
+                new THREE.Vector3(DIM.uBracketPosX, DIM.uHoleY, 2.85),
+                new THREE.Vector3(2.8, 0.5, 6.2),
+                4,
+                "前足件 (亞加力)"
+            );
+            mechanism.leftFrontFoot = leftFrontFoot;
+
+            const rightFrontFoot = createSectorFoot();
+            registerPart(
+                rightFrontFoot,
+                new THREE.Vector3(DIM.uBracketPosX, DIM.uHoleY, -2.85),
+                new THREE.Vector3(2.8, 0.5, -6.2),
+                4
+            );
+            mechanism.rightFrontFoot = rightFrontFoot;
+
+            // 7. 四條 143mm 交叉連桿 (萬能組合膠條，P.12 & P.23-28)
+            // 下連桿 (藍色)：連接後曲軸螺絲與前足頂孔
+            const leftLowerLink = createLinkBar(MAT.linkBlue, DIM.linkLength);
+            registerPart(
+                leftLowerLink,
+                new THREE.Vector3(0, 3.2, 3.05),
+                new THREE.Vector3(0, 2.5, 5.2),
+                3,
+                "下連桿 143mm (藍)"
+            );
+            mechanism.leftLowerLink = leftLowerLink;
+
+            const rightLowerLink = createLinkBar(MAT.linkBlue, DIM.linkLength);
+            registerPart(
+                rightLowerLink,
+                new THREE.Vector3(0, 3.2, -3.05),
+                new THREE.Vector3(0, 2.5, -5.2),
+                3
+            );
+            mechanism.rightLowerLink = rightLowerLink;
+
+            // 上連桿 (紅色)：連接後足頂孔與前足中孔(U型支架孔)
+            const leftUpperLink = createLinkBar(MAT.linkRed, DIM.linkLength);
+            registerPart(
+                leftUpperLink,
+                new THREE.Vector3(0, 3.8, 2.55),
+                new THREE.Vector3(0, 4.8, 4.2),
+                3,
+                "上連桿 143mm (紅)"
+            );
+            mechanism.leftUpperLink = leftUpperLink;
+
+            const rightUpperLink = createLinkBar(MAT.linkRed, DIM.linkLength);
+            registerPart(
+                rightUpperLink,
+                new THREE.Vector3(0, 3.8, -2.55),
+                new THREE.Vector3(0, 4.8, -4.2),
+                3
+            );
+            mechanism.rightUpperLink = rightUpperLink;
+
+            // 8. 關節處的墊圈 (介子) 與雙螺帽緊固件 (P.24 - P.29)
+            buildFastenerStacks();
+        }
+
+        // 建構長方形亞加力底座 (含圓角導角與標準孔位)
+        function createAcrylicBase() {
+            const shape = new THREE.Shape();
+            const halfL = DIM.baseLength / 2;
+            const halfW = DIM.baseWidth / 2;
+            const r = 0.35; // 微圓角半徑
+
+            // 繪製標準長方形輪廓
+            shape.moveTo(-halfL + r, -halfW);
+            shape.lineTo(halfL - r, -halfW);
+            shape.quadraticCurveTo(halfL, -halfW, halfL, -halfW + r);
+            shape.lineTo(halfL, halfW - r);
+            shape.quadraticCurveTo(halfL, halfW, halfL - r, halfW);
+            shape.lineTo(-halfL + r, halfW);
+            shape.quadraticCurveTo(-halfL, halfW, -halfL, halfW - r);
+            shape.lineTo(-halfL, -halfW + r);
+            shape.quadraticCurveTo(-halfL, -halfW, -halfL + r, -halfW);
+
+            // 挖出安裝孔位 (後端馬達固定孔、中間三孔、前端 U 型支架固定孔)
+            const holeCoords = [
+                [-6.4, 1.5], [-6.4, -1.5], // 齒輪箱孔
+                [-1.2, 0], [0, 0], [1.2, 0], // 中央三孔
+                [6.2, 1.0], [6.2, -1.0]    // U 型支架孔
+            ];
+            holeCoords.forEach(([hx, hy]) => {
+                const hole = new THREE.Path();
+                hole.absarc(hx, hy, 0.16, 0, Math.PI * 2, false);
+                shape.holes.push(hole);
+            });
+
+            const extrudeSettings = { depth: DIM.baseThick, bevelEnabled: true, bevelSegments: 2, steps: 1, bevelSize: 0.03, bevelThickness: 0.03 };
+            const geom = new THREE.ExtrudeGeometry(shape, extrudeSettings);
+            geom.rotateX(Math.PI / 2);
+            const mesh = new THREE.Mesh(geom, MAT.acrylicGreen);
+            return mesh;
+        }
+
+        // 建構 12mm 扁鋁 U 型支架 (P.13)
+        function createUBracket() {
+            const group = new THREE.Group();
+            const width = 1.2;  // 12mm 寬
+            const thick = 0.2;  // 2mm 鋁片厚度
+            const bottomSpan = DIM.uBracketSpan; // 45mm
+            const armHeight = 3.0; // 30mm 側臂高
+
+            // 底部橫條
+            const bottomGeo = new THREE.BoxGeometry(width, thick, bottomSpan);
+            const bottomMesh = new THREE.Mesh(bottomGeo, MAT.aluminum);
+            bottomMesh.position.y = thick / 2;
+            group.add(bottomMesh);
+
+            // 左右兩側垂直臂
+            [-1, 1].forEach(side => {
+                const armGeo = new THREE.BoxGeometry(width, armHeight, thick);
+                const armMesh = new THREE.Mesh(armGeo, MAT.aluminum);
+                armMesh.position.set(0, armHeight / 2, side * (bottomSpan / 2 - thick / 2));
+                group.add(armMesh);
+
+                // 側孔標記環
+                const holeRing = new THREE.Mesh(
+                    new THREE.TorusGeometry(0.18, 0.04, 8, 16),
+                    MAT.steel
+                );
+                holeRing.rotation.y = Math.PI / 2;
+                holeRing.position.set(0, DIM.uHoleY - DIM.baseThick / 2, side * (bottomSpan / 2 + 0.01));
+                group.add(holeRing);
+            });
+
+            return group;
+        }
+
+        // 建構田宮 TA-70093 高速馬達齒輪箱 (P.7 & P.22)
+        function createTamiyaGearbox() {
+            const group = new THREE.Group();
+
+            // 1. 工程塑膠齒輪箱外殼 (30mm 長)
+            const boxGeo = new THREE.BoxGeometry(3.0, 2.8, 2.2);
+            const boxMesh = new THREE.Mesh(boxGeo, MAT.gearboxGrey);
+            boxMesh.position.set(0.5, 1.4, 0);
+            group.add(boxMesh);
+
+            // 兩側安裝耳翼 (螺絲孔距離 30mm)
+            [-1, 1].forEach(side => {
+                const ear = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.25, 0.9), MAT.gearboxGrey);
+                ear.position.set(-0.6, 0.15, side * 1.45);
+                group.add(ear);
+            });
+
+            // 2. FA-130 電動馬達本體 (銀色金屬殼 + 藍色尾蓋)
+            const motorBody = new THREE.Mesh(
+                new THREE.CylinderGeometry(1.0, 1.0, 2.5, 20),
+                MAT.aluminum
+            );
+            motorBody.rotation.z = Math.PI / 2;
+            motorBody.scale.set(0.85, 1, 1);
+            motorBody.position.set(-2.1, 1.25, 0);
+            group.add(motorBody);
+
+            const motorCap = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.98, 0.98, 0.45, 20),
+                MAT.motorBlue
+            );
+            motorCap.rotation.z = Math.PI / 2;
+            motorCap.scale.set(0.85, 1, 1);
+            motorCap.position.set(-3.45, 1.25, 0);
+            group.add(motorCap);
+
+            // 3. 內部可見黃色齒輪 (42齒軸環齒輪 + 38齒皇冠齒輪)
+            const gear1 = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.35, 24), MAT.gearYellow);
+            gear1.rotation.x = Math.PI / 2;
+            gear1.position.set(0.6, 1.7, 0.35);
+            group.add(gear1);
+
+            const gear2 = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.35, 24), MAT.gearYellow);
+            gear2.rotation.x = Math.PI / 2;
+            gear2.position.set(0.6, 0.9, -0.35);
+            group.add(gear2);
+
+            // 4. 貫穿左右的六角傳動軸 (100mm)
+            const hexAxle = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.16, 0.16, DIM.axleHalfSpan * 2, 6),
+                MAT.steel
+            );
+            hexAxle.rotation.x = Math.PI / 2;
+            hexAxle.position.set(0.6, DIM.axleY - DIM.baseThick / 2, 0);
+            group.add(hexAxle);
+
+            return group;
+        }
+
+        // 建構曲軸臂 + 20mm 曲軸螺絲 + 分隔螺帽 (P.22 步驟1)
+        function createCrankAssembly(sideSign) {
+            const group = new THREE.Group();
+
+            // 黃銅六角軸套
+            const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.45, 6), MAT.brass);
+            collar.rotation.x = Math.PI / 2;
+            group.add(collar);
+
+            // 銀色曲軸臂 (20mm 長孔條)
+            const arm = new THREE.Mesh(new THREE.BoxGeometry(0.55, 2.3, 0.18), MAT.aluminum);
+            arm.position.set(0, 0.85, sideSign * 0.15);
+            group.add(arm);
+
+            // 曲軸第一格上的 20mm 長螺絲 (向外伸出作為曲軸銷)
+            const pinScrew = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 2.0, 12), MAT.steel);
+            pinScrew.rotation.x = Math.PI / 2;
+            pinScrew.position.set(0, DIM.crankRadius, sideSign * 0.95);
+            group.add(pinScrew);
+
+            // 分隔螺帽 (P.22 提示：曲軸末端必須先安一粒螺帽以作曲軸與足件間分隔用途)
+            const spacerNut = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.22, 6), MAT.steel);
+            spacerNut.rotation.x = Math.PI / 2;
+            spacerNut.position.set(0, DIM.crankRadius, sideSign * 0.38);
+            group.add(spacerNut);
+
+            return group;
+        }
+
+        // 建構扇形亞加力足件 (P.10, P.12 & P.13)
+        function createSectorFoot() {
+            const shape = new THREE.Shape();
+            const topY = DIM.footTopOffset;       // +3.2
+            const botY = -DIM.footBottomOffset;   // -3.3
+            const topW = 0.55;
+            const botW = 2.1;
+
+            // 繪製上窄下寬的圓弧扇形輪廓 (中心孔在 0,0)
+            shape.moveTo(-topW, topY);
+            shape.lineTo(topW, topY);
+            shape.lineTo(botW, botY + 0.6);
+            shape.quadraticCurveTo(0, botY - 0.55, -botW, botY + 0.6);
+            shape.closePath();
+
+            // 挖出三個關鍵安裝孔 (中孔 0,0、上孔 0,topY-0.35、下調整孔)
+            const holes = [
+                [0, 0],
+                [0, topY - 0.45],
+                [0, -1.6]
+            ];
+            holes.forEach(([hx, hy]) => {
+                const h = new THREE.Path();
+                h.absarc(hx, hy, 0.16, 0, Math.PI * 2, false);
+                shape.holes.push(h);
+            });
+
+            const extrudeSettings = { depth: 0.28, bevelEnabled: true, bevelSegments: 2, steps: 1, bevelSize: 0.02, bevelThickness: 0.02 };
+            const geom = new THREE.ExtrudeGeometry(shape, extrudeSettings);
+            geom.translate(0, 0, -0.14);
+            return new THREE.Mesh(geom, MAT.acrylicFoot);
+        }
+
+        // 建構 143mm 萬能組合膠條連桿 (含圓孔與長橢圓槽孔細節，P.23)
+        function createLinkBar(material, length) {
+            const group = new THREE.Group();
+            const height = 0.85;
+            const thick = 0.22;
+
+            const barGeo = new THREE.BoxGeometry(length, height, thick);
+            const barMesh = new THREE.Mesh(barGeo, material);
+            group.add(barMesh);
+
+            // 沿連桿表面加上白色孔位裝飾環，增強工程結構辨識度
+            const holeRingGeo = new THREE.RingGeometry(0.11, 0.16, 12);
+            const ringMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, side: THREE.DoubleSide });
+
+            const numHoles = 9;
+            for (let i = 0; i < numHoles; i++) {
+                const xPos = -length / 2 + 0.7 + i * ((length - 1.4) / (numHoles - 1));
+                const rFront = new THREE.Mesh(holeRingGeo, ringMat);
+                rFront.position.set(xPos, 0, thick / 2 + 0.005);
+                group.add(rFront);
+
+                const rBack = new THREE.Mesh(holeRingGeo, ringMat);
+                rBack.position.set(xPos, 0, -thick / 2 - 0.005);
+                group.add(rBack);
+            }
+
+            return group;
+        }
+
+        // 建立底座螺絲與螺帽 (P.22 步驟2 & P.23 步驟3)
+        function buildBaseFasteners() {
+            const fastenerCoords = [
+                { x: -6.4, z: 1.5, step: 2 },
+                { x: -6.4, z: -1.5, step: 2 },
+                { x: 6.2, z: 1.0, step: 2 },
+                { x: 6.2, z: -1.0, step: 2 }
+            ];
+
+            fastenerCoords.forEach((pt, idx) => {
+                // 螺絲從底座下方往上穿入
+                const screw = new THREE.Group();
+                const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 1.1, 10), MAT.steel);
+                const head = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.15, 12), MAT.steel);
+                head.position.y = -0.55;
+                screw.add(shaft, head);
+
+                registerPart(
+                    screw,
+                    new THREE.Vector3(pt.x, 0.25, pt.z),
+                    new THREE.Vector3(pt.x * 0.3, -4.6, pt.z * 0.5),
+                    pt.step,
+                    idx === 2 ? "12mm螺絲(由下往上)" : null
+                );
+
+                // 螺帽從上方鎖緊
+                const nut = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.2, 6), MAT.steel);
+                registerPart(
+                    nut,
+                    new THREE.Vector3(pt.x, 0.65, pt.z),
+                    new THREE.Vector3(pt.x * 0.3, 5.4, pt.z * 0.5),
+                    pt.step,
+                    idx === 2 ? "M3 固定螺帽" : null
+                );
+            });
+        }
+
+        // 建立關節處的墊圈與雙螺帽細節 (P.24 - P.29)
+        function buildFastenerStacks() {
+            // 節點 A：後曲軸末端外側 (墊圈 + 墊圈 + 雙螺帽，對應 P.24)
+            const rearCrankStack = createWasherNutStack(2, true, false);
+            registerPart(
+                rearCrankStack,
+                new THREE.Vector3(DIM.gearboxPosX + 0.6, DIM.axleY, 3.85),
+                new THREE.Vector3(-2.8, 0.5, 8.8),
+                3,
+                "墊圈與雙螺帽(防鬆)"
+            );
+            mechanism.rearCrankStack = rearCrankStack;
+
+            // 節點 B：後足上方鉸接點 (15mm 螺絲由內向外穿出 + 墊圈 + 雙螺帽，對應 P.25)
+            const rearTopStack = createWasherNutStack(2, true, true, 1.5);
+            registerPart(
+                rearTopStack,
+                new THREE.Vector3(DIM.gearboxPosX + 0.6, DIM.axleY + 3.2, 2.95),
+                new THREE.Vector3(-2.8, 4.8, 6.8),
+                3,
+                "15mm螺絲(由內向外)"
+            );
+            mechanism.rearTopStack = rearTopStack;
+
+            // 節點 C：前 U 型支架連接點 (12mm 螺絲由內向外穿過支架、上連桿、墊圈、前足中孔、雙螺帽，對應 P.26-28)
+            const frontMidStack = createWasherNutStack(2, true, true, 1.4);
+            registerPart(
+                frontMidStack,
+                new THREE.Vector3(DIM.uBracketPosX, DIM.uHoleY, 2.95),
+                new THREE.Vector3(2.8, 0.5, 7.6),
+                4,
+                "12mm螺絲與介子組"
+            );
+
+            // 節點 D：前足頂部與下連桿連接點 (對應 P.28 步驟8)
+            const frontTopStack = createWasherNutStack(2, true, true, 1.5);
+            registerPart(
+                frontTopStack,
+                new THREE.Vector3(DIM.uBracketPosX, DIM.uHoleY + 3.2, 3.35),
+                new THREE.Vector3(2.8, 4.2, 8.8),
+                4,
+                "前上鉸雙螺帽組"
+            );
+            mechanism.frontTopStack = frontTopStack;
+        }
+
+        // 輔助產生「螺絲 + 墊圈(介子) + 雙螺帽(F & G)」組合模型
+        function createWasherNutStack(washerCount, doubleNut, includeScrew = false, screwLen = 1.5) {
+            const group = new THREE.Group();
+            let zCursor = 0;
+
+            if (includeScrew) {
+                const head = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.14, 12), MAT.steel);
+                head.rotation.x = Math.PI / 2;
+                head.position.z = -screwLen / 2;
+                group.add(head);
+
+                const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, screwLen, 10), MAT.steel);
+                shaft.rotation.x = Math.PI / 2;
+                group.add(shaft);
+                zCursor = 0.1;
+            }
+
+            // 墊圈 (介子) - 銅色突顯減摩功能
+            for (let i = 0; i < washerCount; i++) {
+                const washer = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.06, 16), MAT.brass);
+                washer.rotation.x = Math.PI / 2;
+                washer.position.z = zCursor;
+                group.add(washer);
+                zCursor += 0.22;
+            }
+
+            // 螺帽 F (內側微調螺帽)
+            const nutF = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.2, 6), MAT.steel);
+            nutF.rotation.x = Math.PI / 2;
+            nutF.position.z = zCursor;
+            group.add(nutF);
+            zCursor += 0.24;
+
+            // 螺帽 G (外側防鬆鎖緊螺帽)
+            if (doubleNut) {
+                const nutG = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.2, 6), MAT.steel);
+                nutG.rotation.x = Math.PI / 2;
+                nutG.position.z = zCursor;
+                group.add(nutG);
+            }
+
+            return group;
+        }
+
+        // --- 四連桿運動學求解器 (同步計算前後足與交叉連桿的精確座標與旋轉角) ---
+        function solveCircleIntersection(x0, y0, r0, x1, y1, r1, chooseUpper = true) {
+            const dx = x1 - x0;
+            const dy = y1 - y0;
+            const d = Math.hypot(dx, dy);
+            if (d > r0 + r1 || d < Math.abs(r0 - r1) || d === 0) return null;
+
+            const a = (r0 * r0 - r1 * r1 + d * d) / (2 * d);
+            const h = Math.sqrt(Math.max(0, r0 * r0 - a * a));
+            const x2 = x0 + a * (dx / d);
+            const y2 = y0 + a * (dy / d);
+
+            const rx = -dy * (h / d);
+            const ry = dx * (h / d);
+
+            const p1 = { x: x2 + rx, y: y2 + ry };
+            const p2 = { x: x2 - rx, y: y2 - ry };
+
+            return chooseUpper ? (p1.y >= p2.y ? p1 : p2) : (p1.y < p2.y ? p1 : p2);
+        }
+
+        function updateKinematics(theta) {
+            // 左右兩側曲軸呈 180 度 (Math.PI) 相位差
+            const sides = [
+                { side: 'left', angle: theta },
+                { side: 'right', angle: theta + Math.PI }
+            ];
+
+            sides.forEach(({ side, angle }) => {
+                const crankGroup = side === 'left' ? mechanism.leftCrankGroup : mechanism.rightCrankGroup;
+                if (crankGroup) {
+                    crankGroup.rotation.z = angle;
+                }
+
+                // 後曲軸銷中心世界座標 (P_crank)
+                const axleX = DIM.gearboxPosX + 0.6;
+                const axleY = DIM.axleY;
+                // 曲軸臂局部向量 (0, crankRadius) 經 rotation.z = angle 旋轉後的偏移
+                const pCrankX = axleX - DIM.crankRadius * Math.sin(angle);
+                const pCrankY = axleY + DIM.crankRadius * Math.cos(angle);
+
+                // 前端 U 型支架固定樞軸座標 (P_frontMid)
+                const pFrontMidX = DIM.uBracketPosX;
+                const pFrontMidY = DIM.uHoleY;
+
+                // 前足件以 P_frontMid 為中樞軸，上孔與 P_crank 連接下連桿 (長度 13.4)
+                const pFrontTop = solveCircleIntersection(
+                    pFrontMidX, pFrontMidY, DIM.footTopOffset,
+                    pCrankX, pCrankY, 13.4,
+                    true // 取上方交點
+                );
+
+                const frontFoot = side === 'left' ? mechanism.leftFrontFoot : mechanism.rightFrontFoot;
+                const lowerLink = side === 'left' ? mechanism.leftLowerLink : mechanism.rightLowerLink;
+
+                if (pFrontTop && frontFoot && lowerLink) {
+                    const frontAngle = Math.atan2(pFrontTop.y - pFrontMidY, pFrontTop.x - pFrontMidX) - Math.PI / 2;
+                    frontFoot.rotation.z = frontAngle;
+
+                    // 下連桿連接 pCrank 與 pFrontTop
+                    const midLowerX = (pCrankX + pFrontTop.x) / 2;
+                    const midLowerY = (pCrankY + pFrontTop.y) / 2;
+                    const lowerAngle = Math.atan2(pFrontTop.y - pCrankY, pFrontTop.x - pCrankX);
+                    lowerLink.userData.assembledPos.set(midLowerX, midLowerY, lowerLink.userData.assembledPos.z);
+                    lowerLink.rotation.z = lowerAngle;
+
+                    // 同步更新左側前足頂部鉸接點螺絲組位置
+                    if (side === 'left' && mechanism.frontTopStack) {
+                        mechanism.frontTopStack.userData.assembledPos.set(
+                            pFrontTop.x,
+                            pFrontTop.y,
+                            mechanism.frontTopStack.userData.assembledPos.z
+                        );
+                    }
+                }
+
+                // 後足件以 pCrank 為下樞軸，上孔與前端 U 型支架連接上連桿 (長度 13.0)
+                const pRearTop = solveCircleIntersection(
+                    pCrankX, pCrankY, DIM.footTopOffset,
+                    pFrontMidX, pFrontMidY, 13.0,
+                    true // 取上方交點
+                );
+
+                const rearFoot = side === 'left' ? mechanism.leftRearFoot : mechanism.rightRearFoot;
+                const upperLink = side === 'left' ? mechanism.leftUpperLink : mechanism.rightUpperLink;
+
+                if (pRearTop && rearFoot && upperLink) {
+                    const rearAngle = Math.atan2(pRearTop.y - pCrankY, pRearTop.x - pCrankX) - Math.PI / 2;
+                    rearFoot.userData.assembledPos.set(pCrankX, pCrankY, rearFoot.userData.assembledPos.z);
+                    rearFoot.rotation.z = rearAngle;
+
+                    // 上連桿連接 pRearTop 與 pFrontMid
+                    const midUpperX = (pRearTop.x + pFrontMidX) / 2;
+                    const midUpperY = (pRearTop.y + pFrontMidY) / 2;
+                    const upperAngle = Math.atan2(pFrontMidY - pRearTop.y, pFrontMidX - pRearTop.x);
+                    upperLink.userData.assembledPos.set(midUpperX, midUpperY, upperLink.userData.assembledPos.z);
+                    upperLink.rotation.z = upperAngle;
+
+                    // 同步更新左側後曲軸末端與後足上方鉸接點螺絲組位置
+                    if (side === 'left') {
+                        if (mechanism.rearCrankStack) {
+                            mechanism.rearCrankStack.userData.assembledPos.set(
+                                pCrankX,
+                                pCrankY,
+                                mechanism.rearCrankStack.userData.assembledPos.z
+                            );
+                        }
+                        if (mechanism.rearTopStack) {
+                            mechanism.rearTopStack.userData.assembledPos.set(
+                                pRearTop.x,
+                                pRearTop.y,
+                                mechanism.rearTopStack.userData.assembledPos.z
+                            );
+                        }
+                    }
+                }
+            });
+        }
+
+        // --- 套用爆炸展開偏移量 ---
+        function applyExplosion(factor) {
+            // 使用三次緩動曲線讓爆炸分離更流暢自然
+            const eased = factor < 0.5
+                ? 2 * factor * factor
+                : 1 - Math.pow(-2 * factor + 2, 2) / 2;
+
+            parts.forEach(item => {
+                const { mesh } = item;
+                mesh.position.copy(mesh.userData.assembledPos).addScaledVector(mesh.userData.explodedOffset, eased);
+            });
+        }
+
+        // --- 更新 3D 浮動標籤的螢幕座標 ---
+        function updateLabels() {
+            const container = document.getElementById('canvas-container');
+            const width = container.clientWidth;
+            const height = container.clientHeight;
+            const tempV = new THREE.Vector3();
+
+            parts.forEach(({ mesh, labelEl, stepGroup }) => {
+                if (!labelEl) return;
+
+                // 依據顯示開關與當前步驟決定是否顯示標籤
+                const isRelevantStep = currentStep === 0 || stepGroup === currentStep;
+                if (!showLabels || !isRelevantStep || explodeFactor < 0.12) {
+                    labelEl.style.opacity = '0';
+                    return;
+                }
+
+                mesh.getWorldPosition(tempV);
+                tempV.y += 0.65;
+                tempV.project(camera);
+
+                // 檢查是否在相機前方
+                if (tempV.z > 1) {
+                    labelEl.style.opacity = '0';
+                    return;
+                }
+
+                const x = (tempV.x * 0.5 + 0.5) * width;
+                const y = (-(tempV.y * 0.5) + 0.5) * height;
+
+                labelEl.style.opacity = '1';
+                labelEl.style.left = `${x}px`;
+                labelEl.style.top = `${y}px`;
+            });
+        }
+
+        // --- 高亮特定步驟組件 ---
+        function selectStep(stepIndex) {
+            currentStep = stepIndex;
+            const info = stepData[stepIndex];
+
+            document.getElementById('step-badge').textContent = info.badge;
+            document.getElementById('page-ref').textContent = info.ref;
+            document.getElementById('step-title').textContent = info.title;
+            document.getElementById('step-desc').textContent = info.desc;
+
+            // 更新按鈕樣式
+            document.querySelectorAll('.step-btn').forEach(btn => {
+                const s = parseInt(btn.dataset.step, 10);
+                if (s === stepIndex) {
+                    btn.className = 'step-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-blue-600 text-white transition';
+                } else {
+                    btn.className = 'step-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-700 hover:bg-slate-600 text-slate-300 transition';
+                }
+            });
+
+            // 若切換到局部步驟，自動設定適中爆炸度 (0.55) 方便觀察裝配方向
+            if (stepIndex > 0 && explodeFactor < 0.2) {
+                setExplodeSlider(55);
+            }
+
+            // 調整該步驟相關零件的透明度凸顯重點
+            parts.forEach(({ mesh, stepGroup }) => {
+                const highlight = stepIndex === 0 || stepGroup === stepIndex || (stepIndex >= 3 && stepGroup === 2);
+                mesh.traverse(child => {
+                    if (child.isMesh && child.material) {
+                        if (!child.userData.origOpacity) {
+                            child.userData.origOpacity = child.material.opacity;
+                            child.userData.origTransparent = child.material.transparent;
+                        }
+                        if (highlight) {
+                            child.material.opacity = child.userData.origOpacity;
+                            child.material.transparent = child.userData.origTransparent;
+                        } else {
+                            child.material.transparent = true;
+                            child.material.opacity = 0.22;
+                        }
+                    }
+                });
+            });
+
+            // 平滑過渡相機視角
+            camera.position.set(...info.camPos);
+            controls.target.set(...info.camTarget);
+            controls.update();
+        }
+
+        function setExplodeSlider(valPercent) {
+            const clamped = Math.max(0, Math.min(100, valPercent));
+            explodeFactor = clamped / 100;
+            const slider = document.getElementById('explode-slider');
+            slider.value = Math.round(clamped);
+            document.getElementById('explode-percent').textContent = `爆炸度: ${Math.round(clamped)}%`;
+            document.getElementById('explode-percent-desktop').textContent = `${Math.round(clamped)}%`;
+            applyExplosion(explodeFactor);
+        }
+
+        // --- UI 互動事件 ---
+        function setupUIEvents() {
+            const slider = document.getElementById('explode-slider');
+            slider.addEventListener('input', (e) => {
+                isAutoExploding = false;
+                updatePlayButtonUI();
+                const val = parseFloat(e.target.value);
+                // 若正在步行且拉開爆炸圖，自動暫停步行以便觀察零件
+                if (val > 5 && isWalking) {
+                    toggleWalk(false);
+                }
+                setExplodeSlider(val);
+            });
+
+            // 自動組裝/爆炸動畫按鈕
+            document.getElementById('btn-play-explode').addEventListener('click', () => {
+                if (isWalking) toggleWalk(false);
+                isAutoExploding = !isAutoExploding;
+                if (isAutoExploding) {
+                    autoExplodeDir = explodeFactor > 0.5 ? -1 : 1;
+                }
+                updatePlayButtonUI();
+            });
+
+            // 啟動步行模擬按鈕
+            document.getElementById('btn-walk').addEventListener('click', () => {
+                toggleWalk(!isWalking);
+            });
+
+            // 顯示/隱藏標籤按鈕
+            document.getElementById('btn-labels').addEventListener('click', (e) => {
+                showLabels = !showLabels;
+                e.currentTarget.textContent = showLabels ? '隱藏零件標籤' : '顯示零件標籤';
+            });
+
+            // 重設視角按鈕
+            document.getElementById('btn-reset-cam').addEventListener('click', () => {
+                selectStep(0);
+            });
+
+            // 步驟按鈕群
+            document.querySelectorAll('.step-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const step = parseInt(btn.dataset.step, 10);
+                    selectStep(step);
+                });
+            });
+        }
+
+        function updatePlayButtonUI() {
+            const textEl = document.getElementById('text-play-explode');
+            textEl.textContent = isAutoExploding ? '暫停動畫' : '自動組裝動畫';
+        }
+
+        function toggleWalk(enable) {
+            isWalking = enable;
+            const btn = document.getElementById('btn-walk');
+            if (isWalking) {
+                isAutoExploding = false;
+                updatePlayButtonUI();
+                // 步行模擬時自動將零件完全組合起來
+                setExplodeSlider(0);
+                selectStep(0);
+                btn.classList.remove('bg-emerald-600', 'hover:bg-emerald-500');
+                btn.classList.add('bg-rose-600', 'hover:bg-rose-500');
+                btn.querySelector('span').textContent = '停止步行模擬';
+            } else {
+                btn.classList.remove('bg-rose-600', 'hover:bg-rose-500');
+                btn.classList.add('bg-emerald-600', 'hover:bg-emerald-500');
+                btn.querySelector('span').textContent = '啟動步行模擬';
+            }
+        }
+
+        function onWindowResize() {
+            const container = document.getElementById('canvas-container');
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+
+        // --- 主動畫迴圈 ---
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // 1. 自動爆炸/組裝進度更新
+            if (isAutoExploding) {
+                let nextVal = (explodeFactor * 100) + autoExplodeDir * 0.65;
+                if (nextVal <= 0) {
+                    nextVal = 0;
+                    isAutoExploding = false;
+                    updatePlayButtonUI();
+                } else if (nextVal >= 100) {
+                    nextVal = 100;
+                    isAutoExploding = false;
+                    updatePlayButtonUI();
+                }
+                setExplodeSlider(nextVal);
+            }
+
+            // 2. 四足交叉連桿步行模擬
+            if (isWalking) {
+                crankAngle += 0.045;
+                updateKinematics(crankAngle);
+                applyExplosion(explodeFactor);
+            }
+
+            controls.update();
+            updateLabels();
+            renderer.render(scene, camera);
+        }
+
+        // 啟動應用程式
+        window.onload = init;
+    </script>
+</body>
+</html>
